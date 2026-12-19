@@ -12,6 +12,7 @@ const ERRORS = {
   ALREADY_DECIDED: { status: 409, message: "이미 최종 선택을 했어요." },
   DECISION_CLOSED: { status: 403, message: "최종 선택이 마감됐어요." },
   INVALID_INPUT: { status: 400, message: "입력값을 확인해 주세요." },
+  INVALID_MEDIA: { status: 400, message: "4MB 이하의 JPG·PNG 사진만 올릴 수 있어요." },
   INTERNAL_ERROR: { status: 500, message: "잠시 후 다시 시도해 주세요." },
 } as const;
 
