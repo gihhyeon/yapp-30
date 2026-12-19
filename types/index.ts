@@ -1,0 +1,24 @@
+// 공용 타입 (PLANNING.md 8장). 프론트와 API가 같이 쓴다.
+
+export type DayStatus = "LOCKED" | "OPEN" | "WAITING" | "REVEALED";
+
+export interface CalendarDay {
+  day: number;
+  status: DayStatus;
+}
+
+export interface AnswerView {
+  /** 텍스트 답변. 사진만 보냈으면 null */
+  content: string | null;
+  /** 사진의 서명 URL(1시간 유효). 사진이 없으면 null */
+  imageUrl: string | null;
+}
+
+export interface QuestionDetail {
+  day: number;
+  question: string;
+  status: Exclude<DayStatus, "LOCKED">;
+  myAnswer: AnswerView | null;
+  /** 내 답변이 없으면 상대가 답했어도 항상 null */
+  partnerAnswer: AnswerView | null;
+}

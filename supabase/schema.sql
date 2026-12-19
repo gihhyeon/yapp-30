@@ -101,3 +101,55 @@ $$;
 -- public 스키마 함수는 기본적으로 누구나 실행 가능하므로 회수 (service_role만 호출)
 revoke execute on function public.register_user(uuid, text, text, text, text, boolean, boolean, boolean)
   from public, anon, authenticated;
+
+
+-- 4. daily_questions (마이그레이션: create_daily_questions)
+--    12/1~24 하루 하나, 모든 매칭이 같은 질문. 그 날 00:00 KST(open_at)에 열림.
+--    문구는 임시. 확정되면 update로 content만 바꾼다.
+-- ---------------------------------------------------------------------
+create table public.daily_questions (
+  day int primary key check (day between 1 and 24),
+  content text not null check (char_length(btrim(content)) > 0),
+  open_at timestamptz not null
+);
+
+comment on table public.daily_questions is '일일 질문. open_at 전에는 API가 문구를 내려주지 않음';
+
+alter table public.daily_questions enable row level security;
+revoke all on table public.daily_questions from anon, authenticated;
+
+insert into public.daily_questions (day, content, open_at)
+select d, format('[임시] %s일의 질문', d), make_timestamptz(2026, 12, d, 0, 0, 0, 'Asia/Seoul')
+from generate_series(1, 24) as d;
+
+
+-- ---------------------------------------------------------------------
+-- 5. answers (마이그레이션: create_answers)
+--    질문당 1개, 수정 불가. 텍스트(0~500자)와 사진(0~1장) 중 하나는 있어야 함.
+--    사진은 answer-images 버킷 경로만 저장: {match_id}/{day}/{user_id}/{uuid}.{jpg|png}
+-- ---------------------------------------------------------------------
+create table public.answers (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references public.matches (id),
+  user_id uuid not null references public.users (id),
+  day int not null references public.daily_questions (day),
+  content text check (char_length(btrim(content)) between 1 and 500),  -- 앞뒤 공백 제거 후 저장
+  image_path text,
+  created_at timestamptz not null default now(),
+  constraint answers_one_per_day unique (match_id, user_id, day),
+  constraint answers_has_body check (content is not null or image_path is not null)
+);
+
+comment on table public.answers is '일일 답변. 상대 답변은 내 답변이 있을 때만 API가 내려줌 (give-to-get)';
+
+alter table public.answers enable row level security;
+revoke all on table public.answers from anon, authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 6. answer-images 버킷 (마이그레이션: create_answer_images_bucket)
+--    비공개 버킷: storage.objects에 정책을 만들지 않으므로 anon/authenticated는 읽기·쓰기 불가.
+--    업로드는 서버(service_role)만, 보기는 서버가 만든 서명 URL(1시간)로만.
+-- ---------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('answer-images', 'answer-images', false, 4194304, array['image/jpeg', 'image/png']);

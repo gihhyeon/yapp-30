@@ -34,7 +34,8 @@
 |---|---|---|
 | 로그인 안 함 | `401 { "error": "UNAUTHORIZED", "message": "로그인이 필요해요." }` | 로그인 버튼 |
 | 로그인, 미등록 | `200 { "registered": false, "suggestedName": "홍길동" }` | 개인정보 등록 |
-| 로그인, 등록 완료 | `200 { "registered": true, "nickname": "졸린 루돌프", "matched": true }` | 캘린더 |
+| 로그인, 등록, 상대 배정됨 | `200 { "registered": true, "nickname": "졸린 루돌프", "matched": true }` | 캘린더 |
+| 로그인, 등록, 상대 대기 중 | `200 { "registered": true, "nickname": "졸린 루돌프", "matched": false }` | "상대를 찾는 중" 안내 (캘린더 API는 `NOT_MATCHED`) |
 
 - `suggestedName`은 구글 계정 이름이고 없으면 `null`입니다. 입력 칸 기본값으로만 쓰고, 사용자가 고칠 수 있습니다.
 - 응답에 이름·연락처·구글 이메일은 들어가지 않습니다.
