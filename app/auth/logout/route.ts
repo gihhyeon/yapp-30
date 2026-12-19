@@ -7,6 +7,8 @@ import { createSessionClient } from "@/lib/supabase/session";
 export async function POST(request: NextRequest) {
   const { origin } = new URL(request.url);
   const supabase = await createSessionClient();
-  await supabase.auth.signOut();
+  // local: 이 기기만 로그아웃. 쿠키를 먼저 지우므로 Supabase 호출이 실패해도 로그아웃됨
+  // (기본값 global은 다른 기기까지 로그아웃하고, 네트워크 실패 시 로그인 상태가 남음)
+  await supabase.auth.signOut({ scope: "local" });
   return NextResponse.redirect(`${origin}/`, { status: 303 });
 }
