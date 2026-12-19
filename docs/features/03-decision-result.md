@@ -38,6 +38,15 @@ flowchart LR
 
 응답 (`201`): `GET /api/result`와 같은 형태.
 
+- 201 응답은 `PENDING`만이 아닙니다. 상대가 먼저 골랐으면 바로 `SUCCESS`나 `FAILED`가 옵니다. "제출 후 대기 화면"으로 고정하지 말고 `GET /api/result`와 똑같이 `status`로 화면을 나눕니다.
+
+| 에러 | 화면 처리 |
+|---|---|
+| `ALREADY_DECIDED` (409) | `/result`로 이동 (두 번 클릭, 다른 탭, 저장 직후 500 뒤 재시도 모두 여기에 해당) |
+| `DECISION_CLOSED` (403) | `/result`로 이동 (마감 후 결과는 실패) |
+| `DECISION_NOT_OPEN` (403) | `/calendar/24`로 이동 (24일 답변 먼저) |
+| `INTERNAL_ERROR` (500) | 다시 시도. 이미 저장됐으면 재시도가 409가 되어 `/result`로 감 |
+
 ### `GET /api/result`
 
 | `status` | 조건 | 화면 |
@@ -49,6 +58,8 @@ flowchart LR
 
 ```json
 { "status": "PENDING", "deadline": "2026-12-25T00:00:00+09:00" }
+```
+```json
 { "status": "SUCCESS", "deadline": "2026-12-25T00:00:00+09:00", "partner": { "name": "홍길동", "phone": "01012345678", "instagram": null } }
 ```
 
@@ -71,7 +82,7 @@ flowchart LR
 | 로그인 안 함 / 개인정보 미등록 | `UNAUTHORIZED` (401) / `NOT_REGISTERED` (403) |
 
 - 실패 시 누가 거절했는지, 거절인지 미선택인지 표시하지 않습니다.
-- 상대방 `name`, `phone`, `instagram`을 읽는 코드는 `/api/result`의 `SUCCESS` 분기 한 곳에만 둡니다.
+- 상대방 `name`, `phone`, `instagram`을 읽는 코드는 `lib/result.ts`의 `getResult` 안 `SUCCESS` 분기 한 곳에만 둡니다(`GET /api/result`와 `POST /api/decisions`가 같이 씀).
 - 마감 시각은 `lib/date.ts`의 상수 하나로 관리하고, 시연 모드에서는 마감을 적용하지 않습니다.
 - 실패한 매칭의 개인정보 삭제는 MVP에서 구현하지 않습니다.
 
