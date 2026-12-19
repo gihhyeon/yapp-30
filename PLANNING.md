@@ -196,7 +196,7 @@ supabase/
 - 24일 질문이 열린 뒤에만 선택 가능
 - 선택은 한 번만 가능하고 변경 불가
 - 결과는 양쪽이 모두 선택한 뒤 공개
-- 결과는 `matches.status`에 저장하지 않고 `/api/result`에서 `decisions` 두 행을 읽어 매번 계산 (두 사람이 동시에 선택할 때 상태 갱신이 누락되는 경쟁 조건 방지). `matches.status`는 `WAITING`/`ACTIVE`만 사용
+- 결과는 DB에 따로 저장하지 않고 `/api/result`에서 `decisions` 두 행을 읽어 매번 계산 (두 사람이 동시에 선택할 때 상태 갱신이 누락되는 경쟁 조건 방지). 매칭 상태(상대 대기 중 / 진행 중)는 `matches.user_b_id`가 비어 있는지로 판단
 - 한쪽만 선택한 상태에서는 "상대방의 선택을 기다리는 중" 표시
 
 ### 결과
@@ -227,7 +227,8 @@ create table users (
   contact_type text not null check (contact_type in ('PHONE', 'INSTAGRAM')),
   contact text not null,                      -- 정규화된 값 (아래 규칙)
   nickname text not null,
-  consent_agreed boolean not null,
+  consent_agreed boolean not null check (consent_agreed),  -- 동의해야만 가입
+  is_demo boolean not null default false,                  -- 시연 배포에서 가입한 계정
   created_at timestamptz not null default now(),
   check (
     (contact_type = 'PHONE' and contact ~ '^01[0-9]{8,9}$') or
@@ -237,11 +238,13 @@ create table users (
 
 create table matches (
   id uuid primary key default gen_random_uuid(),
-  user_a_id uuid not null references users(id),
-  user_b_id uuid references users(id),        -- null이면 상대방 대기 중
-  status text not null default 'WAITING',     -- WAITING, ACTIVE, SUCCESS, FAILED
-  created_at timestamptz not null default now()
+  user_a_id uuid not null unique references users(id),  -- 먼저 가입해서 기다린 사람
+  user_b_id uuid unique references users(id),           -- null이면 상대방 대기 중
+  created_at timestamptz not null default now(),
+  check (user_a_id <> user_b_id)
 );
+-- 상태 컬럼은 두지 않음: 대기 중 = user_b_id is null, 진행 중 = user_b_id is not null
+-- 결과(성공/실패)는 decisions에서 계산
 
 create table daily_questions (
   day int primary key check (day between 19 and 24),
@@ -276,34 +279,51 @@ alter table answers enable row level security;
 alter table decisions enable row level security;
 ```
 
-### 매칭 함수 (동시 등록 대비)
+### 가입 + 매칭 함수 `register_user`
 
-두 명이 거의 동시에 등록할 때 같은 대기자에게 둘 다 붙거나, 대기자가 없을 때 둘 다 새 대기 매칭을 만들어 서로 연결되지 않는 문제를 막기 위해, 매칭은 DB 함수 하나로 처리하고 서버에서 `supabase.rpc('join_match', { p_user_id })`로 호출합니다. 함수 안에서 advisory lock으로 매칭을 한 번에 하나씩만 실행합니다.
+회원 저장과 매칭을 DB 함수 하나에서 한 트랜잭션으로 처리합니다. 서버의 `/api/users`가 `supabase.rpc('register_user', {...})`로 호출합니다.
+
+- **둘 다 되거나 둘 다 안 됨**: 회원은 저장됐는데 매칭이 안 된 사용자가 생기지 않음
+- **한 번에 하나씩**: advisory lock으로 동시 가입 시 같은 대기자에게 두 명이 붙거나, 둘 다 새 대기 매칭을 만들어 서로 연결되지 않는 문제를 막음
+- **중복 가입 방지**: 같은 계정으로 다시 호출하면 `users` 기본키 중복(Postgres 오류 코드 `23505`)으로 실패 → API는 `ALREADY_REGISTERED` 반환. `matches`의 unique 제약으로 한 사람이 두 매칭에 들어가는 것도 DB에서 막음
+- **시연 계정 분리**: 대기자를 찾을 때 `is_demo`가 같은 사람끼리만 짝지음. 사용자 데이터가 섞일 수 있는 곳은 매칭뿐이므로(답변·선택은 매칭 단위) 이 조건 하나로 분리됨
 
 ```sql
-create or replace function join_match(p_user_id uuid)
+create or replace function register_user(
+  p_user_id uuid,
+  p_name text,
+  p_contact_type text,
+  p_contact text,
+  p_nickname text,
+  p_consent_agreed boolean,
+  p_is_demo boolean
+)
 returns uuid
 language plpgsql
+set search_path = ''
 as $$
 declare
   v_match_id uuid;
 begin
-  -- 매칭 함수는 한 번에 하나씩만 실행 (트랜잭션 끝나면 자동 해제)
-  perform pg_advisory_xact_lock(hashtext('join_match'));
+  -- 가입·매칭은 한 번에 하나씩만 실행 (트랜잭션 끝나면 자동 해제)
+  perform pg_advisory_xact_lock(hashtext('register_user'));
 
-  -- 가장 오래 기다린 대기 매칭 하나를 가져옴
-  select id into v_match_id
-  from matches
-  where status = 'WAITING' and user_a_id <> p_user_id
-  order by created_at
+  insert into public.users (id, name, contact_type, contact, nickname, consent_agreed, is_demo)
+  values (p_user_id, p_name, p_contact_type, p_contact, p_nickname, p_consent_agreed, p_is_demo);
+
+  -- 같은 구분(실제/시연)에서 가장 오래 기다린 대기 매칭 하나
+  select m.id into v_match_id
+  from public.matches m
+  join public.users u on u.id = m.user_a_id
+  where m.user_b_id is null
+    and u.is_demo = p_is_demo
+  order by m.created_at
   limit 1;
 
   if v_match_id is not null then
-    update matches
-    set user_b_id = p_user_id, status = 'ACTIVE'
-    where id = v_match_id;
+    update public.matches set user_b_id = p_user_id where id = v_match_id;
   else
-    insert into matches (user_a_id) values (p_user_id)
+    insert into public.matches (user_a_id) values (p_user_id)
     returning id into v_match_id;
   end if;
 
@@ -312,7 +332,8 @@ end;
 $$;
 
 -- Supabase는 public 스키마 함수를 anon 키로도 호출 가능하게 열어두므로 권한 회수 (service_role만 호출)
-revoke execute on function join_match(uuid) from public, anon, authenticated;
+revoke execute on function register_user(uuid, text, text, text, text, boolean, boolean)
+  from public, anon, authenticated;
 ```
 
 ---
@@ -327,7 +348,7 @@ revoke execute on function join_match(uuid) from public, anon, authenticated;
 |---|---|---|
 | GET | `/auth/login` | 구글 로그인 시작 (Route Handler, `/api` 밖) |
 | GET | `/auth/callback` | 구글 로그인 완료, 세션 쿠키 저장 후 `/`로 이동 |
-| POST | `/api/users` | 로그인한 사용자의 개인정보 등록, `join_match` 호출 |
+| POST | `/api/users` | 로그인한 사용자의 개인정보 등록과 매칭 (`register_user` 호출) |
 | GET | `/api/me` | 등록 여부, 내 닉네임, 매칭 상태 조회 |
 | GET | `/api/calendar` | 19일 ~ 24일 칸별 상태 목록 |
 | GET | `/api/questions/[day]` | 질문, 내 답변, 상대방 답변 (조건 충족 시) |
@@ -377,7 +398,8 @@ revoke execute on function join_match(uuid) from public, anon, authenticated;
 
 ```ts
 export type DayStatus = "LOCKED" | "OPEN" | "WAITING" | "REVEALED";
-export type MatchStatus = "WAITING" | "ACTIVE" | "SUCCESS" | "FAILED";
+export type MatchStatus = "WAITING" | "ACTIVE"; // API에서 user_b_id로 계산
+export type ResultStatus = "PENDING" | "SUCCESS" | "FAILED"; // API에서 decisions로 계산
 export type Choice = "ACCEPT" | "DECLINE";
 export type ContactType = "PHONE" | "INSTAGRAM";
 
@@ -400,6 +422,11 @@ export interface QuestionDetail {
 ## 9. 시연 모드
 
 - `DEMO_MODE=true`이면 실제 날짜와 관계없이 19일 ~ 24일 모든 질문 접근 가능
+- **시연은 별도 Vercel 배포**(`DEMO_MODE=true`)로 하고, Supabase 프로젝트는 실제 서비스와 같이 씀
+  - 시연 배포에서 가입하면 서버가 `is_demo = true`로 저장 (`DEMO_MODE` 값을 그대로 넣음, 사용자가 고를 수 없음)
+  - `register_user`가 `is_demo`가 같은 사람끼리만 짝지으므로 시연 계정이 실제 사용자와 매칭되지 않음
+  - 시연 배포 도메인의 `/auth/callback`도 Supabase Redirect URLs에 등록
+  - 한 구글 계정은 한 번만 가입되므로, 실제 서비스에 가입한 계정은 시연에 쓸 수 없음 → **시연 전용 구글 계정 2개** 준비
 - 최종 선택도 날짜 제한 없이 가능
 - 날짜 판단은 전부 `lib/date.ts`를 거치므로 그 파일 한 곳에서만 분기 처리
 - 테스트 사용자 두 명으로 답변 교환 시연 (**구글 계정 두 개** 필요, 브라우저 두 개 또는 시크릿 창으로 각각 로그인)
@@ -420,7 +447,7 @@ export interface QuestionDetail {
 
 ### 개발 우선순위
 1. 개인정보 등록과 쿠키 발급
-2. 1:1 연결 (`join_match`)
+2. 1:1 연결 (`register_user`)
 3. 일일 질문과 답변 공개
 4. 최종 매칭 선택
 5. 개인정보 카드
@@ -465,7 +492,7 @@ export interface QuestionDetail {
 
 | 항목 | 선택지 | 결정 |
 |---|---|---|
-| 매칭 방식 | 가입 순서대로 2명씩 (`join_match` 기본값) / 랜덤 | 가입 순서대로 2명씩, 성별 무관 |
+| 매칭 방식 | 가입 순서대로 2명씩 / 랜덤 | 가입 순서대로 2명씩, 성별 무관 |
 | 홀수 인원 처리 | 다음 사용자가 올 때까지 대기 화면 | 보류 (현재는 대기 화면) |
 | 일일 질문 6개 | 질문 목록 확정 후 `schema.sql` 시드에 반영 | |
 | 답변 수정 | 불가 / 상대방이 답변하기 전까지만 가능 | 불가 |
@@ -482,7 +509,7 @@ export interface QuestionDetail {
 - [ ] Google Cloud Console에서 OAuth 클라이언트(웹 애플리케이션) 생성
 - [ ] 승인된 리디렉션 URI에 Supabase 콜백 `https://<project-ref>.supabase.co/auth/v1/callback` 등록
 - [ ] Supabase 대시보드 Authentication → Providers → Google에 클라이언트 ID·시크릿 입력
-- [ ] Supabase Authentication → URL Configuration의 Redirect URLs에 `http://localhost:3000/auth/callback`, Vercel 배포 도메인의 `/auth/callback` 등록
+- [ ] Supabase Authentication → URL Configuration의 Redirect URLs에 `http://localhost:3000/auth/callback`, 실제 배포와 시연 배포 도메인의 `/auth/callback` 등록
 - [ ] 구글 OAuth 동의 화면을 "프로덕션"으로 게시 (테스트 상태면 등록된 테스트 사용자만 로그인 가능)
 
 ---
@@ -511,3 +538,4 @@ export interface QuestionDetail {
 | 12/19 | 회원가입을 구글 로그인(Supabase Auth OAuth)으로 변경: 쿠키 토큰 제거, `users.id`를 `auth.users` 참조로, 로그인 Route Handler·proxy 추가, 인앱 브라우저 안내, 설정 체크리스트 추가 |
 | 12/19 | `users.contact_type`(PHONE/INSTAGRAM) 추가, 연락처 정규화·형식 검사 규칙과 결과 카드 표시 규칙 추가 |
 | 12/19 | 닉네임 규칙 추가: 서버 자동 생성(형용사 + 크리스마스 단어), 수정 불가, 중복 허용 |
+| 12/19 | 매칭 구조 변경: `matches.status` 삭제(대기 여부는 `user_b_id`로 판단), `join_match`를 가입+매칭을 한 번에 처리하는 `register_user`로 교체, 중복 매칭 방지 제약 추가, 시연 계정 분리를 위한 `users.is_demo` 추가(같은 Supabase, 별도 Vercel 시연 배포), 가입 동의 필수 check 추가 |
