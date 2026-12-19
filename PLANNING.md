@@ -542,7 +542,7 @@ export interface QuestionDetail {
 |---|---|---|
 | 매칭 방식 | 가입 순서대로 2명씩 / 랜덤 | 가입 순서대로 2명씩, 성별 무관 |
 | 홀수 인원 처리 | 다음 사용자가 올 때까지 대기 화면 | 보류 (현재는 대기 화면) |
-| 일일 질문 24개 | 질문 목록 확정 후 `schema.sql` 시드에 반영 | |
+| 일일 질문 24개 | 질문 목록 확정 후 `schema.sql` 시드에 반영 | 확정, `schema.sql` 시드와 원격 DB에 반영 (마이그레이션 `seed_daily_questions`) |
 | 답변 수정 | 불가 / 상대방이 답변하기 전까지만 가능 | 불가 |
 | 답변 글자 수 제한 | 기본 200자 | 500자 |
 | 답변 사진 | 없음 / 사진 / 사진·영상 | 사진 1장(JPG·PNG, 4MB), 서버 경유 업로드, EXIF 유지 |
@@ -598,3 +598,4 @@ export interface QuestionDetail {
 | 12/19 | 답변에 사진 첨부 추가: JPG·PNG 1장 4MB, 비공개 버킷 `answer-images` + 서명 URL, 서버가 multipart로 받아 업로드(브라우저 직접 업로드 없음), HEIC·영상 제외, EXIF 유지, `answers.image_path` 추가·`content` nullable, `INVALID_MEDIA` 에러, `QuestionDetail` 답변을 `AnswerView` 객체로 변경 |
 | 12/19 | 시안 1-2에 맞춰 `users` 변경(마이그레이션 `alter_users_contacts`): `contact_type`/`contact` → `phone`/`instagram`(하나 이상 필수), `consent_agreed` → `privacy_agreed`/`disclosure_agreed`. `matches`·`register_user` 원격 적용(`create_matches`), `POST /api/users` 요청·응답 확정, `/api/me`에 `matched` 추가, `/api/result` 상대 정보는 `{ name, phone, instagram }` |
 | 12/19 | 시연 방식 변경: 별도 시연 배포 대신 배포 하나를 시연용으로 씀(`DEMO_MODE=true`), 날짜 제한 해제는 시연 계정 여부와 관계없이 모든 계정에 적용 |
+| 12/19 | 일일 질문 24개 문구 확정: `schema.sql` 시드 교체, 원격 DB 반영(마이그레이션 `seed_daily_questions`) |
