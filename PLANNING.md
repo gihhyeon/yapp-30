@@ -25,6 +25,7 @@
 | 프레임워크 | Next.js (App Router, TypeScript) |
 | DB | Supabase (PostgreSQL) |
 | 서버 로직 | Next.js Route Handlers (`app/api/**/route.ts`) |
+| 회원가입·로그인 | Supabase Auth 구글 OAuth (`@supabase/ssr`) |
 | 배포 | Vercel (프론트와 API 함께) |
 
 ### 핵심 원칙: DB 접근은 서버에서만
@@ -32,24 +33,30 @@
 - **브라우저에서 Supabase를 직접 호출하지 않습니다.** 모든 읽기와 쓰기는 Next.js Route Handler를 거칩니다
 - 서버에서는 `service_role` 키로 Supabase에 접근합니다
 - 모든 테이블에 RLS를 켜고 정책은 만들지 않습니다. 이렇게 하면 브라우저에 노출되는 anon 키로는 아무 데이터도 읽을 수 없습니다
+- **예외는 로그인뿐입니다.** 구글 로그인 시작(`/auth/login`)과 콜백(`/auth/callback`)도 Route Handler에서 서버 클라이언트로 처리하므로, 브라우저에는 supabase-js를 넣지 않습니다
 - 이유: 이 서비스의 핵심은 "내가 답해야 상대방 답변이 열린다"와 "매칭 성공 전까지 개인정보 비공개"입니다. 브라우저에서 DB를 직접 읽으면 개발자 도구로 이 규칙이 모두 뚫립니다
 
 ### 환경 변수
 
 ```
-NEXT_PUBLIC_SUPABASE_URL=        # 공개돼도 됨
-SUPABASE_SERVICE_ROLE_KEY=       # 절대 NEXT_PUBLIC_ 붙이지 않기, 서버 전용
+NEXT_PUBLIC_SUPABASE_URL=              # 공개돼도 됨
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=  # 공개돼도 됨, 로그인 세션 처리용
+SUPABASE_SERVICE_ROLE_KEY=             # 절대 NEXT_PUBLIC_ 붙이지 않기, 서버 전용
 DEMO_MODE=false                  # true면 날짜 제한 해제
 ```
 
 - `SUPABASE_SERVICE_ROLE_KEY`는 Git에 올리지 않고 Vercel 환경 변수에만 등록
 - service role 클라이언트는 `lib/supabase/server.ts` 한 곳에서만 만들고, 파일 맨 위에 `import "server-only"`를 넣어 클라이언트 컴포넌트에서 import되지 않게 막기
+- 로그인 세션용 클라이언트(publishable 키 + 쿠키)는 `lib/supabase/session.ts`에서 만들고, **사용자 확인에만** 씀. 테이블 읽기·쓰기는 항상 service role 클라이언트로
 
 ### 폴더 구조 (초안)
 
 ```
+proxy.ts                      # 요청마다 로그인 세션 갱신 (Next.js 16의 proxy, getClaims 호출)
 app/
-  page.tsx                    # 온보딩
+  page.tsx                    # 온보딩 (구글 로그인 버튼 → 프로필 입력)
+  auth/login/route.ts         # signInWithOAuth({ provider: 'google' }) 후 구글로 리다이렉트
+  auth/callback/route.ts      # exchangeCodeForSession 후 / 로 이동
   calendar/page.tsx           # 캘린더 홈
   calendar/[day]/page.tsx     # 질문 상세
   decision/page.tsx           # 최종 선택
@@ -64,7 +71,9 @@ app/
     result/route.ts
 lib/
   supabase/server.ts          # service role 클라이언트 (server-only)
-  auth.ts                     # 쿠키에서 사용자 식별
+  supabase/session.ts         # 로그인 세션 클라이언트 (publishable 키 + 쿠키)
+  auth.ts                     # 세션에서 로그인 사용자 id 확인 (getClaims)
+  nickname.ts                 # 형용사 + 크리스마스 단어 닉네임 생성
   date.ts                     # KST 날짜 계산, 시연 모드 처리
   errors.ts                   # 에러 코드 정의
 types/
@@ -79,7 +88,7 @@ supabase/
 
 | 용어 | 의미 |
 |---|---|
-| 사용자 (User) | 개인정보를 등록한 참가자 |
+| 사용자 (User) | 구글 로그인 후 개인정보를 등록한 참가자 |
 | 매칭 (Match) | 두 사용자를 1:1로 연결한 단위. 6일 동안 유지됨 |
 | 상대방 (Partner) | 같은 매칭에 속한 다른 사용자 |
 | 일일 질문 (Daily Question) | 날짜별로 하나씩 열리는 질문. 19일부터 24일까지 총 6개 |
@@ -93,7 +102,9 @@ supabase/
 
 ## 4. 핵심 사용자 플로우
 
-### STEP 1. 개인정보 등록
+### STEP 1. 구글 로그인과 개인정보 등록
+- 구글 계정으로 로그인 (다른 기기·브라우저에서도 같은 계정으로 다시 들어올 수 있음)
+- 이름은 구글 프로필 이름을 기본값으로 채우고 수정 가능
 - 이름, 연락처(전화번호 또는 인스타그램 ID) 등 최종 공개에 필요한 정보만 입력
 - 입력한 개인정보는 매칭 성사 전까지 비공개
 - 개인정보 수집과 매칭 성사 시 상대방 공개에 대한 동의 체크 필수
@@ -125,14 +136,15 @@ supabase/
 
 | 번호 | 화면 | 경로 | 주요 요소 |
 |---|---|---|---|
-| 1 | 온보딩 | `/` | 개인정보 입력, 공개 동의 체크, 시작 버튼 |
+| 1 | 온보딩 | `/` | 구글 로그인 버튼 → 개인정보 입력, 공개 동의 체크, 시작 버튼 |
 | 2 | 캘린더 홈 | `/calendar` | 19일 ~ 24일 날짜별 질문 카드 6칸, 각 칸의 상태 표시 |
 | 3 | 질문 상세 | `/calendar/[day]` | 오늘의 질문, 내 답변 입력, 상대방 답변 (잠김 / 대기 / 공개) |
 | 4 | 최종 선택 | `/decision` | 지금까지의 답변 요약, 매칭할래요 / 여기까지 할래요 버튼 |
 | 5 | 결과 화면 | `/result` | 성공 시 상대방 프로필 카드, 실패 시 종료 안내 |
 
 - 매칭 대기 중인 사용자는 `/calendar` 대신 "상대방을 찾는 중" 화면을 보여줌
-- 쿠키가 없는 사용자가 `/calendar` 이하에 접근하면 `/`로 이동
+- 로그인하지 않았거나 개인정보를 등록하지 않은 사용자가 `/calendar` 이하에 접근하면 `/`로 이동
+- 카카오톡·인스타그램 등 **인앱 브라우저에서는 구글 로그인이 막힘** (구글 정책, `403 disallowed_useragent`). 온보딩에서 user agent로 인앱 브라우저를 감지하면 로그인 버튼 대신 "외부 브라우저로 열기" 안내를 보여줌
 
 ### 캘린더 칸 상태
 
@@ -155,11 +167,17 @@ supabase/
 
 ## 6. 비즈니스 규칙
 
-### 사용자 식별 (로그인 없음)
-- 등록 시 서버가 무작위 `access_token`을 만들어 **httpOnly 쿠키**로 내려줌
-- 이후 모든 API는 쿠키의 토큰으로 사용자를 찾음 (`lib/auth.ts`)
-- 토큰을 URL이나 localStorage에 두지 않음
-- 쿠키 설정: `httpOnly`, `secure`, `sameSite=lax`, 만료 12월 31일
+### 사용자 식별 (구글 로그인)
+- Supabase Auth의 구글 OAuth로 로그인. 세션은 `@supabase/ssr`이 쿠키로 관리
+- 모든 API는 `lib/auth.ts`에서 `supabase.auth.getClaims()`로 로그인 사용자 id(`sub`)를 확인한 뒤, 그 id로 `users`를 조회
+- `getSession()`이 돌려주는 user 객체는 검증되지 않은 값이므로 권한 판단에 쓰지 않음
+- 로그인은 했지만 `users` 행이 없으면 "개인정보 미등록" 상태 (`/api/me`가 `registered: false` 반환)
+- 구글 이메일은 Supabase Auth(`auth.users`)에만 있고, 상대방에게는 어떤 경우에도 공개하지 않음
+
+### 닉네임
+- 가입(`/api/users`) 시 서버가 **"형용사 + 크리스마스 단어"** 조합으로 자동 생성 (`lib/nickname.ts`). 예: 졸린 루돌프, 수줍은 눈사람, 반짝이는 트리
+- 사용자가 직접 정하거나 수정할 수 없음 (닉네임에 실명·연락처를 적어 익명성이 깨지는 것을 막기 위해)
+- 매칭 상대 한 명에게만 보이므로 중복 검사는 하지 않음
 
 ### 질문 공개
 - 날짜 기준은 **한국 시간(KST)**
@@ -189,7 +207,14 @@ supabase/
 | DECLINE | 상관없음 | 매칭 실패, 개인정보 비공개 |
 
 - 실패 시 누가 거절했는지는 표시하지 않음 (거절당한 쪽의 상처 최소화)
-- 상대방 `name`, `contact`는 매칭 성공일 때만 `/api/result` 응답에 포함
+- 상대방 `name`, `contactType`, `contact`는 매칭 성공일 때만 `/api/result` 응답에 포함
+
+### 연락처
+- 종류는 전화번호(`PHONE`) 또는 인스타그램 ID(`INSTAGRAM`) 중 하나를 선택
+- 서버(`/api/users`)에서 저장 전에 정규화하고, DB에도 같은 형식 검사(check)를 둠
+  - 전화번호: 숫자만 남김 (`010-1234-5678` → `01012345678`), `01`로 시작하는 10~11자리
+  - 인스타그램: 앞의 `@` 제거, 소문자로 변환, 영문·숫자·`.`·`_` 1~30자
+- 결과 카드 표시: 전화번호는 `010-1234-5678` 형식, 인스타그램은 `@아이디`와 `https://instagram.com/아이디` 링크
 
 ---
 
@@ -197,13 +222,17 @@ supabase/
 
 ```sql
 create table users (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key references auth.users(id) on delete cascade,  -- 구글 로그인 계정 id
   name text not null,
-  contact text not null,                      -- 전화번호 또는 인스타그램 ID
+  contact_type text not null check (contact_type in ('PHONE', 'INSTAGRAM')),
+  contact text not null,                      -- 정규화된 값 (아래 규칙)
   nickname text not null,
-  access_token text not null unique,
   consent_agreed boolean not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (
+    (contact_type = 'PHONE' and contact ~ '^01[0-9]{8,9}$') or
+    (contact_type = 'INSTAGRAM' and contact ~ '^[a-z0-9._]{1,30}$')
+  )
 );
 
 create table matches (
@@ -291,13 +320,15 @@ revoke execute on function join_match(uuid) from public, anon, authenticated;
 ## 8. API 명세
 
 - 모든 API는 Route Handler로 구현
-- 사용자는 httpOnly 쿠키의 `access_token`으로 식별
+- 사용자는 Supabase Auth 로그인 세션으로 식별 (`/auth/*` 외 모든 API는 로그인 필요)
 - 응답 형식: 성공 시 데이터 JSON, 실패 시 `{ "error": "에러코드", "message": "설명" }`
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/api/users` | 개인정보 등록, 쿠키 발급, `join_match` 호출 |
-| GET | `/api/me` | 내 닉네임, 매칭 상태 조회 |
+| GET | `/auth/login` | 구글 로그인 시작 (Route Handler, `/api` 밖) |
+| GET | `/auth/callback` | 구글 로그인 완료, 세션 쿠키 저장 후 `/`로 이동 |
+| POST | `/api/users` | 로그인한 사용자의 개인정보 등록, `join_match` 호출 |
+| GET | `/api/me` | 등록 여부, 내 닉네임, 매칭 상태 조회 |
 | GET | `/api/calendar` | 19일 ~ 24일 칸별 상태 목록 |
 | GET | `/api/questions/[day]` | 질문, 내 답변, 상대방 답변 (조건 충족 시) |
 | POST | `/api/questions/[day]/answers` | 내 답변 등록 |
@@ -322,7 +353,7 @@ revoke execute on function join_match(uuid) from public, anon, authenticated;
 { "status": "PENDING" }
 ```
 ```json
-{ "status": "SUCCESS", "partner": { "name": "홍길동", "contact": "010-0000-0000" } }
+{ "status": "SUCCESS", "partner": { "name": "홍길동", "contactType": "INSTAGRAM", "contact": "gildong.hong" } }
 ```
 ```json
 { "status": "FAILED" }
@@ -332,7 +363,9 @@ revoke execute on function join_match(uuid) from public, anon, authenticated;
 
 | 코드 | HTTP | 상황 |
 |---|---|---|
-| `UNAUTHORIZED` | 401 | 쿠키가 없거나 유효하지 않음 |
+| `UNAUTHORIZED` | 401 | 로그인하지 않았거나 세션이 만료됨 |
+| `NOT_REGISTERED` | 403 | 로그인했지만 개인정보를 등록하지 않음 |
+| `ALREADY_REGISTERED` | 409 | 이미 개인정보를 등록함 |
 | `NOT_MATCHED` | 409 | 아직 상대방이 배정되지 않음 |
 | `QUESTION_LOCKED` | 403 | 아직 열리지 않은 질문에 접근 |
 | `ALREADY_ANSWERED` | 409 | 이미 답변한 질문에 다시 답변 |
@@ -346,6 +379,7 @@ revoke execute on function join_match(uuid) from public, anon, authenticated;
 export type DayStatus = "LOCKED" | "OPEN" | "WAITING" | "REVEALED";
 export type MatchStatus = "WAITING" | "ACTIVE" | "SUCCESS" | "FAILED";
 export type Choice = "ACCEPT" | "DECLINE";
+export type ContactType = "PHONE" | "INSTAGRAM";
 
 export interface CalendarDay {
   day: number;
@@ -368,7 +402,7 @@ export interface QuestionDetail {
 - `DEMO_MODE=true`이면 실제 날짜와 관계없이 19일 ~ 24일 모든 질문 접근 가능
 - 최종 선택도 날짜 제한 없이 가능
 - 날짜 판단은 전부 `lib/date.ts`를 거치므로 그 파일 한 곳에서만 분기 처리
-- 테스트 사용자 두 명으로 답변 교환 시연 (브라우저 두 개 또는 시크릿 창 사용, 쿠키가 다르게 잡히도록)
+- 테스트 사용자 두 명으로 답변 교환 시연 (**구글 계정 두 개** 필요, 브라우저 두 개 또는 시크릿 창으로 각각 로그인)
 - 양측 수락 결과와 매칭 실패 결과를 모두 보여줄 수 있어야 함
 - 시연에는 실제 개인정보 대신 가상 데이터 사용
 
@@ -397,7 +431,7 @@ export interface QuestionDetail {
 - AI 궁합 분석
 - 프로필 사진과 꾸미기
 - 재매칭과 다중 매칭
-- 회원가입과 로그인 (쿠키 토큰으로 대체)
+- 구글 외 로그인 수단 (카카오, 이메일 등)
 - 신고, 차단
 - 봇 가입 방지
 
@@ -410,7 +444,8 @@ export interface QuestionDetail {
 - 브라우저에서 Supabase 직접 접근 금지, service role 키는 서버 전용
 - 매칭 실패 시 개인정보 미공개, 보관 기간에 따라 삭제
 - 시연 시 실제 개인정보 대신 가상 데이터 사용
-- 접근 토큰은 httpOnly 쿠키에만 저장
+- 로그인 세션은 Supabase Auth 쿠키로만 관리하고, 토큰을 URL이나 localStorage에 두지 않음
+- 구글 계정 이메일은 상대방에게 공개하지 않음
 
 ---
 
@@ -436,12 +471,23 @@ export interface QuestionDetail {
 | 답변 수정 | 불가 / 상대방이 답변하기 전까지만 가능 | 불가 |
 | 답변 글자 수 제한 | 기본 200자 | 500자 |
 | 스타일링 | Tailwind CSS / 기타 | 프론트 개발자 재량 |
-| 공개 연락처 | 전화번호 / 인스타그램 ID | 둘 중 하나 입력 |
+| 공개 연락처 | 전화번호 / 인스타그램 ID | 둘 중 하나 선택, `contact_type`으로 구분 |
+| 회원가입·로그인 | 쿠키 토큰 / 구글 로그인 | 구글 로그인만 (Supabase Auth OAuth) |
 | 서비스명 | | |
 
 ---
 
-## 14. AI 활용 규칙 (평가 항목 대응)
+## 14. 구글 로그인 설정 체크리스트
+
+- [ ] Google Cloud Console에서 OAuth 클라이언트(웹 애플리케이션) 생성
+- [ ] 승인된 리디렉션 URI에 Supabase 콜백 `https://<project-ref>.supabase.co/auth/v1/callback` 등록
+- [ ] Supabase 대시보드 Authentication → Providers → Google에 클라이언트 ID·시크릿 입력
+- [ ] Supabase Authentication → URL Configuration의 Redirect URLs에 `http://localhost:3000/auth/callback`, Vercel 배포 도메인의 `/auth/callback` 등록
+- [ ] 구글 OAuth 동의 화면을 "프로덕션"으로 게시 (테스트 상태면 등록된 테스트 사용자만 로그인 가능)
+
+---
+
+## 15. AI 활용 규칙 (평가 항목 대응)
 
 - 개발 중 AI 도구를 쓸 때 이 파일을 함께 컨텍스트로 넣어서 팀 전체가 같은 기준으로 생성하게 함
 - AI가 브라우저용 Supabase 클라이언트로 데이터를 직접 읽는 코드를 만들면 반영하지 않고 Route Handler 방식으로 고침 (2장 핵심 원칙)
@@ -456,9 +502,12 @@ export interface QuestionDetail {
 
 ---
 
-## 15. 변경 이력
+## 16. 변경 이력
 
 | 날짜 | 내용 |
 |---|---|
 | 12/19 | 팀 결정 반영: 성별 무관 매칭, 답변 수정 불가, 500자 제한, 연락처는 전화번호 또는 인스타 ID, 신고·차단·봇 방지는 MVP 제외 |
 | 12/19 | 기술 보완: `join_match`에 advisory lock 추가 및 anon 실행 권한 회수, 최종 결과는 저장하지 않고 `decisions`로 계산 |
+| 12/19 | 회원가입을 구글 로그인(Supabase Auth OAuth)으로 변경: 쿠키 토큰 제거, `users.id`를 `auth.users` 참조로, 로그인 Route Handler·proxy 추가, 인앱 브라우저 안내, 설정 체크리스트 추가 |
+| 12/19 | `users.contact_type`(PHONE/INSTAGRAM) 추가, 연락처 정규화·형식 검사 규칙과 결과 카드 표시 규칙 추가 |
+| 12/19 | 닉네임 규칙 추가: 서버 자동 생성(형용사 + 크리스마스 단어), 수정 불가, 중복 허용 |
