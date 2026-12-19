@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import { normalizeInstagram, normalizePhone } from "@/lib/contact";
+import { MatchingScreen } from "./matching/_components/MatchingScreen";
 import styles from "./page.module.css";
 
 type Props = {
@@ -546,23 +547,34 @@ export default function OnboardingScreen({ isAuthenticated, loginFailed }: Props
     return <LoginLanding loginFailed={loginFailed} />;
   }
 
-  if (registration === "error" || (registration?.registered && !registration.matched)) {
+  if (registration === "error") {
     return (
       <main className={styles.loadingFallback}>
         <div className={styles.registrationStatus}>
-          {registration === "error" ? (
-            <p role="alert">가입 정보를 확인하지 못했어요. 다시 시도해 주세요.</p>
-          ) : (
-            <h1>상대를 찾는 중이에요.</h1>
-          )}
+          <p role="alert">가입 정보를 확인하지 못했어요. 다시 시도해 주세요.</p>
           <button type="button" onClick={refreshRegistration}>
-            {registration === "error" ? "다시 시도" : "매칭 상태 확인"}
+            다시 시도
           </button>
           <form method="post" action="/auth/logout">
             <button type="submit">로그아웃</button>
           </form>
         </div>
       </main>
+    );
+  }
+
+  if (registration?.registered && !registration.matched) {
+    return (
+      <MatchingScreen nickname={registration.nickname}>
+        <button className={styles.matchingAction} type="button" onClick={refreshRegistration}>
+          매칭 상태 확인
+        </button>
+        <form method="post" action="/auth/logout">
+          <button className={`${styles.matchingAction} ${styles.matchingLogout}`} type="submit">
+            로그아웃
+          </button>
+        </form>
+      </MatchingScreen>
     );
   }
 
