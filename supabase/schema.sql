@@ -103,9 +103,9 @@ revoke execute on function public.register_user(uuid, text, text, text, text, bo
   from public, anon, authenticated;
 
 
--- 4. daily_questions (마이그레이션: create_daily_questions)
+-- 4. daily_questions (마이그레이션: create_daily_questions, 문구는 seed_daily_questions)
 --    12/1~24 하루 하나, 모든 매칭이 같은 질문. 그 날 00:00 KST(open_at)에 열림.
---    문구는 임시. 확정되면 update로 content만 바꾼다.
+--    문구를 바꿀 때는 update로 content만 바꾼다 (open_at·day는 그대로).
 -- ---------------------------------------------------------------------
 create table public.daily_questions (
   day int primary key check (day between 1 and 24),
@@ -119,8 +119,33 @@ alter table public.daily_questions enable row level security;
 revoke all on table public.daily_questions from anon, authenticated;
 
 insert into public.daily_questions (day, content, open_at)
-select d, format('[임시] %s일의 질문', d), make_timestamptz(2026, 12, d, 0, 0, 0, 'Asia/Seoul')
-from generate_series(1, 24) as d;
+select v.day, v.content, make_timestamptz(2026, 12, v.day, 0, 0, 0, 'Asia/Seoul')
+from (values
+  (1, '쉬는 날엔 보통 뭐 하면서 시간을 보내요?'),
+  (2, '요즘 가장 빠져 있는 게 뭐예요?'),
+  (3, '가장 좋아하는 음식은 뭐예요?'),
+  (4, '집에서 노는 게 좋아요, 밖에서 노는 게 좋아요?'),
+  (5, '요즘 자주 듣는 노래는 뭐예요?'),
+  (6, '가장 좋아하는 계절은 언제예요?'),
+  (7, '커피파인가요, 차파인가요?'),
+  (8, '최근 가장 재미있게 본 콘텐츠는 뭐예요?'),
+  (9, '여행은 계획파인가요, 즉흥파인가요?'),
+  (10, '친구들이 나를 어떤 사람이라고 말하나요?'),
+  (11, '하루 중 가장 좋아하는 시간은 언제예요?'),
+  (12, '스트레스받을 때 주로 어떻게 풀어요?'),
+  (13, '갑자기 하루가 비면 뭘 하고 싶어요?'),
+  (14, '친구들 사이에서 주로 어떤 역할인가요?'),
+  (15, '처음 만난 사람과 빨리 친해지는 편인가요?'),
+  (16, '연락은 칼답파인가요, 느긋한 편인가요?'),
+  (17, '약속은 미리 잡는 편인가요, 즉흥적으로 잡는 편인가요?'),
+  (18, '누군가에게 호감이 생기면 티가 나는 편인가요?'),
+  (19, '처음 만나는 사람과 어떤 이야기를 나누는 게 좋아요?'),
+  (20, '상대방에게 가장 궁금한 건 뭐예요?'),
+  (21, '친해지고 싶은 사람에게 먼저 다가가는 편인가요?'),
+  (22, '둘이 만난다면 어디서 시간을 보내고 싶어요?'),
+  (23, '이번 크리스마스에 가장 하고 싶은 일은 뭐예요?'),
+  (24, '우리 둘이 만나면 가장 먼저 뭘 하고 싶어요?')
+) as v(day, content);
 
 
 -- ---------------------------------------------------------------------
