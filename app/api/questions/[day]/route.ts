@@ -42,6 +42,20 @@ export async function GET(_request: Request, { params }: RouteContext) {
       throw new ApiError("QUESTION_LOCKED");
     }
 
+    const { data: user, error: userError } = await supabase
+      .from("users")
+      .select("id")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (userError) {
+      throw new Error(`Failed to load user: ${userError.message}`);
+    }
+
+    if (!user) {
+      throw new ApiError("NOT_REGISTERED");
+    }
+
     const { data: match, error: matchError } = await supabase
       .from("matches")
       .select("id, user_a_id, user_b_id")
@@ -111,6 +125,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
       return createErrorResponse(error.code, error.message);
     }
 
-    throw error;
+    console.error("Failed to get question detail:", error);
+    return createErrorResponse("INTERNAL_ERROR");
   }
 }

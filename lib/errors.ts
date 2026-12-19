@@ -11,6 +11,7 @@ export const API_ERROR_STATUS = {
   ALREADY_DECIDED: 409,
   DECISION_CLOSED: 403,
   INVALID_INPUT: 400,
+  INTERNAL_ERROR: 500,
 } as const;
 
 export type ApiErrorCode = keyof typeof API_ERROR_STATUS;
@@ -26,6 +27,7 @@ const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   ALREADY_DECIDED: "이미 최종 선택을 완료했습니다.",
   DECISION_CLOSED: "최종 선택 기간이 종료되었습니다.",
   INVALID_INPUT: "입력값을 확인해 주세요.",
+  INTERNAL_ERROR: "잠시 후 다시 시도해 주세요.",
 };
 
 export class ApiError extends Error {
