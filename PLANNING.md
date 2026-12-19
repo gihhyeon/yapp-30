@@ -235,7 +235,7 @@ supabase/
 ```sql
 create table users (
   id uuid primary key references auth.users(id) on delete cascade,  -- 구글 로그인 계정 id
-  name text not null,
+  name text not null check (char_length(btrim(name)) between 1 and 50),
   contact_type text not null check (contact_type in ('PHONE', 'INSTAGRAM')),
   contact text not null,                      -- 정규화된 값 (아래 규칙)
   nickname text not null,
@@ -284,6 +284,8 @@ create table decisions (
 );
 
 -- 모든 테이블 RLS 켜기 (정책 없음 = anon 키로 접근 불가)
+-- 이 Supabase 프로젝트는 새 테이블에 anon/authenticated 권한을 기본으로 주므로
+-- 테이블마다 `revoke all on table ... from anon, authenticated;`도 함께 실행 (supabase/schema.sql 참고)
 alter table users enable row level security;
 alter table matches enable row level security;
 alter table daily_questions enable row level security;
@@ -557,3 +559,4 @@ export interface QuestionDetail {
 | 12/19 | 매칭 구조 변경: `matches.status` 삭제(대기 여부는 `user_b_id`로 판단), `join_match`를 가입+매칭을 한 번에 처리하는 `register_user`로 교체, 중복 매칭 방지 제약 추가, 시연 계정 분리를 위한 `users.is_demo` 추가(같은 Supabase, 별도 Vercel 시연 배포), 가입 동의 필수 check 추가 |
 | 12/19 | 최종 선택 마감 12/25 00:00 KST 추가: 마감까지 미선택은 거절로 간주, 마감 후 결과 공개, `DECISION_CLOSED` 에러 추가 |
 | 12/19 | 운영 기간 24일(24칸)로 변경, 지난 날짜 늦은 답변 허용, 최종 선택은 24일 내 답변 후에만 가능, 선택 확인 창, `/decision` 답변 요약 제거, 결과 상태 `NOT_DECIDED` 추가, 실패 화면 "처음으로" 버튼, 상세는 `docs/features/03-decision-result.md` |
+| 12/19 | `users` 원격 DB 적용(마이그레이션 `create_users`): 이름 1~50자 check 추가, anon/authenticated 테이블 권한 회수 |
