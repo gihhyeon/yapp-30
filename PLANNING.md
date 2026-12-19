@@ -470,12 +470,11 @@ export interface QuestionDetail {
 
 ## 9. 시연 모드
 
-- `DEMO_MODE=true`이면 실제 날짜와 관계없이 1일 ~ 24일 모든 질문 접근 가능
-- **시연은 별도 Vercel 배포**(`DEMO_MODE=true`)로 하고, Supabase 프로젝트는 실제 서비스와 같이 씀
-  - 시연 배포에서 가입하면 서버가 `is_demo = true`로 저장 (`DEMO_MODE` 값을 그대로 넣음, 사용자가 고를 수 없음)
-  - `register_user`가 `is_demo`가 같은 사람끼리만 짝지으므로 시연 계정이 실제 사용자와 매칭되지 않음
-  - 시연 배포 도메인의 `/auth/callback`도 Supabase Redirect URLs에 등록
-  - 한 구글 계정은 한 번만 가입되므로, 실제 서비스에 가입한 계정은 시연에 쓸 수 없음 → **시연 전용 구글 계정 2개** 준비
+- **배포는 하나이고, 그 배포를 시연용으로 씀** (Vercel 환경 변수 `DEMO_MODE=true`). 실제 서비스용 배포를 따로 두지 않음
+- `DEMO_MODE=true`이면 실제 날짜와 관계없이 1일 ~ 24일 모든 질문을 **모든 계정에** 열어 줌 (시연 계정 여부를 따지지 않음)
+  - 가입하면 서버가 `is_demo`에 `DEMO_MODE` 값을 그대로 넣으므로, 이 배포에서 가입한 계정은 모두 `is_demo = true`이고 서로 매칭됨
+  - `is_demo` 컬럼과 `register_user`의 같은 구분끼리 매칭 조건은 남겨 둠 (나중에 실제 서비스 배포를 따로 만들면 그때 분리에 쓰임)
+  - 로컬 개발은 `.env.local`의 `DEMO_MODE`로 날짜 제한을 켜고 끔
 - 최종 선택도 날짜 제한과 마감 없이 가능
 - 날짜 판단은 전부 `lib/date.ts`를 거치므로 그 파일 한 곳에서만 분기 처리
 - 테스트 사용자 두 명으로 답변 교환 시연 (**구글 계정 두 개** 필요, 브라우저 두 개 또는 시크릿 창으로 각각 로그인)
@@ -559,7 +558,7 @@ export interface QuestionDetail {
 - [ ] Google Cloud Console에서 OAuth 클라이언트(웹 애플리케이션) 생성
 - [ ] 승인된 리디렉션 URI에 Supabase 콜백 `https://<project-ref>.supabase.co/auth/v1/callback` 등록
 - [ ] Supabase 대시보드 Authentication → Providers → Google에 클라이언트 ID·시크릿 입력
-- [ ] Supabase Authentication → URL Configuration의 Redirect URLs에 `http://localhost:3000/auth/callback`, 실제 배포와 시연 배포 도메인의 `/auth/callback` 등록
+- [ ] Supabase Authentication → URL Configuration의 Redirect URLs에 `http://localhost:3000/auth/callback`, 배포 도메인의 `/auth/callback` 등록
 - [ ] 테스트 상태 동안 Google Auth Platform → Audience → Test users에 팀원·시연 계정 등록
 - [ ] 배포 후 `/privacy` 개인정보처리방침 페이지 작성
 - [ ] Google Auth Platform → Branding에 홈페이지 URL, 개인정보처리방침 URL, 승인된 도메인 입력
@@ -598,3 +597,4 @@ export interface QuestionDetail {
 | 12/19 | 구글 로그인 구현: `POST /auth/logout` 추가, `/api/me` 응답 확정(매칭 상태는 매칭 작업에서), 로그인 실패 시 `/?error=login_failed`, `INTERNAL_ERROR`(500) 추가, 설정 체크리스트에 테스트 사용자·개인정보처리방침·Branding 항목 추가 |
 | 12/19 | 답변에 사진 첨부 추가: JPG·PNG 1장 4MB, 비공개 버킷 `answer-images` + 서명 URL, 서버가 multipart로 받아 업로드(브라우저 직접 업로드 없음), HEIC·영상 제외, EXIF 유지, `answers.image_path` 추가·`content` nullable, `INVALID_MEDIA` 에러, `QuestionDetail` 답변을 `AnswerView` 객체로 변경 |
 | 12/19 | 시안 1-2에 맞춰 `users` 변경(마이그레이션 `alter_users_contacts`): `contact_type`/`contact` → `phone`/`instagram`(하나 이상 필수), `consent_agreed` → `privacy_agreed`/`disclosure_agreed`. `matches`·`register_user` 원격 적용(`create_matches`), `POST /api/users` 요청·응답 확정, `/api/me`에 `matched` 추가, `/api/result` 상대 정보는 `{ name, phone, instagram }` |
+| 12/19 | 시연 방식 변경: 별도 시연 배포 대신 배포 하나를 시연용으로 씀(`DEMO_MODE=true`), 날짜 제한 해제는 시연 계정 여부와 관계없이 모든 계정에 적용 |
