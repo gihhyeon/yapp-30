@@ -1,11 +1,9 @@
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.css");
-
 :root {
   color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
-  --font-geist-sans: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --font-geist-mono: ui-monospace, monospace;
+  --font-sans: var(--font-pretendard), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-mono: ui-monospace, monospace;
 }
 
 html {
@@ -24,7 +22,7 @@ body {
   flex-direction: column;
   color: var(--foreground);
   background: var(--background);
-  font-family: var(--font-geist-sans);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
