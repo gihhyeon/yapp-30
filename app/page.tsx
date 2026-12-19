@@ -30,7 +30,6 @@ async function OnboardingContent({
   return (
     <OnboardingScreen
       isAuthenticated={Boolean(user)}
-      initialSuggestedName={user?.suggestedName ?? null}
       loginFailed={loginFailed}
     />
   );
