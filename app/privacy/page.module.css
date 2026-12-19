@@ -1,0 +1,27 @@
+.main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 48px 20px 80px;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.main h1 {
+  font-size: 24px;
+  margin-bottom: 16px;
+}
+
+.main h2 {
+  font-size: 17px;
+  margin: 32px 0 8px;
+}
+
+.main ul {
+  padding-left: 20px;
+}
+
+.date {
+  margin-top: 40px;
+  color: #888;
+  font-size: 14px;
+}

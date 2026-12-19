@@ -560,7 +560,7 @@ export interface QuestionDetail {
 - [ ] Supabase 대시보드 Authentication → Providers → Google에 클라이언트 ID·시크릿 입력
 - [ ] Supabase Authentication → URL Configuration의 Redirect URLs에 `http://localhost:3000/auth/callback`, 배포 도메인의 `/auth/callback` 등록
 - [ ] 테스트 상태 동안 Google Auth Platform → Audience → Test users에 팀원·시연 계정 등록
-- [ ] 배포 후 `/privacy` 개인정보처리방침 페이지 작성
+- [x] 배포 후 `/privacy` 개인정보처리방침 페이지 작성 (보관 기간: 12월 31일 일괄 삭제)
 - [ ] Google Auth Platform → Branding에 홈페이지 URL, 개인정보처리방침 URL, 승인된 도메인 입력
 - [ ] 구글 OAuth 동의 화면을 "프로덕션"으로 게시 (테스트 상태면 등록된 테스트 사용자만 로그인 가능)
 
