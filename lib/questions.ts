@@ -69,6 +69,7 @@ export async function hasAnswered(userId: string, match: ActiveMatch, day: numbe
 /**
  * 질문 상세. 열린 질문에만 부른다.
  * 상대 답변(과 상대 사진의 서명 URL)은 내 답변이 있을 때만 만든다.
+ * 상대 닉네임은 답변 여부와 관계없이 넣는다 (이름·연락처는 넣지 않음).
  */
 export async function getQuestionDetail(
   userId: string,
@@ -77,13 +78,18 @@ export async function getQuestionDetail(
   question: string,
 ): Promise<QuestionDetail> {
   const db = createServiceClient();
-  const { data, error } = await db
-    .from("answers")
-    .select("user_id, content, image_path")
-    .eq("match_id", match.matchId)
-    .eq("day", day)
-    .returns<AnswerRow[]>();
-  if (error) throw error;
+  const [answers, partnerUser] = await Promise.all([
+    db
+      .from("answers")
+      .select("user_id, content, image_path")
+      .eq("match_id", match.matchId)
+      .eq("day", day)
+      .returns<AnswerRow[]>(),
+    db.from("users").select("nickname").eq("id", match.partnerId).single(),
+  ]);
+  if (answers.error) throw answers.error;
+  if (partnerUser.error) throw partnerUser.error;
+  const data = answers.data;
 
   const mine = data.find((a) => a.user_id === userId) ?? null;
   const partner = mine ? (data.find((a) => a.user_id === match.partnerId) ?? null) : null;
@@ -105,6 +111,7 @@ export async function getQuestionDetail(
   return {
     day,
     question,
+    partnerNickname: partnerUser.data.nickname,
     status: statusOf(!!mine, !!partner),
     myAnswer: view(mine),
     partnerAnswer: view(partner),
