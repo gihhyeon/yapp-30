@@ -1,17 +1,10 @@
-@font-face {
-  font-family: "Result Pretendard";
-  src: url("/fonts/Pretendard-SemiBold.woff2") format("woff2");
-  font-weight: 600;
-  font-display: swap;
-}
-
 .screen {
   position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
   padding-top: 134.3px;
-  font: 600 18px / 26px "Result Pretendard", sans-serif;
+  font: 600 18px / 26px var(--font-pretendard), sans-serif;
   letter-spacing: -0.6px;
 }
 
@@ -52,6 +45,7 @@
 }
 
 .title h1 {
+  font-family: var(--font-syncopate);
   font-size: clamp(17px, 6.25vw, 24px);
   font-weight: 700;
   line-height: 50px;

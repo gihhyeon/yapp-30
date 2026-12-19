@@ -48,7 +48,7 @@ flowchart LR
 | `FAILED` | 그 외 모든 경우. 마감 후 미선택은 거절로 계산 | 실패 화면 |
 
 ```json
-{ "status": "SUCCESS", "partner": { "name": "홍길동", "contactType": "INSTAGRAM", "contact": "gildong.hong" } }
+{ "status": "SUCCESS", "partner": { "name": "홍길동", "phone": "01012345678", "instagram": null } }
 ```
 
 - `partner`는 `SUCCESS`일 때만 들어갑니다. `NOT_DECIDED`, `PENDING`, `FAILED`에는 상대방에 대한 어떤 정보도 넣지 않습니다.
@@ -65,7 +65,7 @@ flowchart LR
 | 매칭 상대가 없으면 접근 불가 | `NOT_MATCHED` (409) |
 
 - 실패 시 누가 거절했는지, 거절인지 미선택인지 표시하지 않습니다.
-- 상대방 `name`, `contactType`, `contact`를 읽는 코드는 `/api/result`의 `SUCCESS` 분기 한 곳에만 둡니다.
+- 상대방 `name`, `phone`, `instagram`을 읽는 코드는 `/api/result`의 `SUCCESS` 분기 한 곳에만 둡니다.
 - 마감 시각은 `lib/date.ts`의 상수 하나로 관리하고, 시연 모드에서는 마감을 적용하지 않습니다.
 - 실패한 매칭의 개인정보 삭제는 MVP에서 구현하지 않습니다.
 

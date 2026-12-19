@@ -1,6 +1,6 @@
 # 0. 구글 로그인
 
-구글 계정으로 로그인하고, 로그인 상태와 개인정보 등록 여부에 따라 화면을 나눕니다. 개인정보 등록·매칭(`POST /api/users`)은 매칭 작업에서 추가합니다.
+구글 계정으로 로그인하고, 로그인 상태와 개인정보 등록 여부에 따라 화면을 나눕니다. 개인정보 등록·매칭은 [`04-signup-matching.md`](./04-signup-matching.md)에 있습니다.
 
 ## 화면
 
@@ -36,11 +36,12 @@
 |---|---|---|
 | 로그인 안 함 | `401 { "error": "UNAUTHORIZED", "message": "로그인이 필요해요." }` | 로그인 버튼 |
 | 로그인, 미등록 | `200 { "registered": false, "suggestedName": "홍길동" }` | 개인정보 등록 |
-| 로그인, 등록 완료 | `200 { "registered": true, "nickname": "졸린 루돌프" }` | 캘린더 |
+| 로그인, 등록, 상대 배정됨 | `200 { "registered": true, "nickname": "졸린 루돌프", "matched": true }` | 캘린더 |
+| 로그인, 등록, 상대 대기 중 | `200 { "registered": true, "nickname": "졸린 루돌프", "matched": false }` | "상대를 찾는 중" 안내 (캘린더 API는 `NOT_MATCHED`) |
 
 - `suggestedName`은 구글 계정 이름이고 없으면 `null`입니다. 입력 칸 기본값으로만 쓰고, 사용자가 고칠 수 있습니다.
 - 응답에 이름·연락처·구글 이메일은 들어가지 않습니다.
-- 매칭 상태는 매칭 작업에서 추가합니다.
+- `matched`는 상대가 배정됐는지입니다. 등록은 [`04-signup-matching.md`](./04-signup-matching.md)를 봅니다.
 
 ## 규칙
 

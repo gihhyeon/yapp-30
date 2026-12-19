@@ -8,9 +8,8 @@
 | 1 | [캘린더](./01-calendar.md) | `/calendar` | `GET /api/calendar` |
 | 2 | [질문·답변](./02-question-answer.md) | `/calendar/[day]` | `GET /api/questions/[day]`, `POST /api/questions/[day]/media-upload`, `POST /api/questions/[day]/answers` |
 | 3 | [최종 선택·결과](./03-decision-result.md) | `/decision`, `/result` | `POST /api/decisions`, `GET /api/result` |
+| 4 | [개인정보 등록·매칭](./04-signup-matching.md) | `/` (정보 입력) | `POST /api/users` |
 | 후순위 | [시연 모드](./99-demo-mode.md) | - | - |
-
-가입·매칭(`POST /api/users`)은 매칭 작업에서 추가합니다. 그 전까지는 PLANNING.md를 따릅니다.
 
 ## 공통 규칙
 
