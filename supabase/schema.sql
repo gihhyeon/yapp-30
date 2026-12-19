@@ -178,3 +178,23 @@ revoke all on table public.answers from anon, authenticated;
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('answer-images', 'answer-images', false, 4194304, array['image/jpeg', 'image/png']);
+
+
+-- ---------------------------------------------------------------------
+-- 7. decisions (마이그레이션: create_decisions)
+--    최종 선택. 24일 답변 후 한 번만, 변경 불가 (중복은 23505 → ALREADY_DECIDED).
+--    결과(SUCCESS/FAILED 등)는 저장하지 않고 두 행과 마감(12/25 00:00 KST)으로 /api/result에서 계산.
+-- ---------------------------------------------------------------------
+create table public.decisions (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references public.matches (id),
+  user_id uuid not null references public.users (id),
+  choice text not null check (choice in ('ACCEPT', 'DECLINE')),
+  created_at timestamptz not null default now(),
+  constraint decisions_one_per_user unique (match_id, user_id)
+);
+
+comment on table public.decisions is '최종 선택. 한 번만, 변경 불가. 결과는 저장하지 않고 두 행과 마감 시각으로 /api/result에서 계산';
+
+alter table public.decisions enable row level security;
+revoke all on table public.decisions from anon, authenticated;
