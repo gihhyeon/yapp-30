@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { Syncopate } from "next/font/google";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CalendarDay } from "@/types";
 import { visibleTiles } from "../_lib/layout";
@@ -10,7 +9,6 @@ import { CalendarTile } from "./CalendarTile";
 import { QuestionCard } from "./QuestionCard";
 import styles from "./calendar.module.css";
 
-const syncopate = Syncopate({ subsets: ["latin"], weight: "700", variable: "--calendar-syncopate" });
 const serverOpenedDoors = () => "";
 
 export function CalendarHome({
@@ -60,7 +58,7 @@ export function CalendarHome({
   }
 
   return (
-    <main className={`${styles.screen} ${syncopate.variable}`}>
+    <main className={styles.screen}>
       <div className={styles.content} data-expanded={expanded}>
         <header className={styles.header}>
           <h1 lang="en">MERRY<br />CHRISTMAS</h1>

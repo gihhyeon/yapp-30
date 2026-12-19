@@ -1,21 +1,13 @@
-@font-face {
-  font-family: "Calendar Pretendard";
-  src: url("/fonts/Pretendard-SemiBold.woff2") format("woff2");
-  font-weight: 600;
-  font-display: swap;
-}
-
 .screen {
   --holiday-red: #fa342c;
   --ink: #1a1c20;
-  --calendar-pretendard: "Calendar Pretendard", Pretendard, sans-serif;
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
   overflow: clip;
   background: #01431d;
   color: white;
-  font-family: var(--calendar-pretendard);
+  font-family: var(--font-pretendard), sans-serif;
 }
 
 .screen::before {
@@ -43,7 +35,7 @@
 }
 
 .header h1 {
-  font: 700 clamp(22px, 9vw, 36px) / 40px var(--calendar-syncopate);
+  font: 700 clamp(22px, 9vw, 36px) / 40px var(--font-syncopate);
 }
 
 .nickname {
@@ -151,7 +143,7 @@
 .here,
 .clickChip,
 .cardHeader {
-  font-family: var(--calendar-syncopate);
+  font-family: var(--font-syncopate);
 }
 
 .date,
