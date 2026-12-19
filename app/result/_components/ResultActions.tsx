@@ -16,10 +16,10 @@ export function ResultActions({
         </button>
       )}
       <Link
-        href="/calendar"
+        href={onCopy ? "/calendar" : "/"}
         className={onCopy ? styles.subAction : styles.mainAction}
       >
-        <span>캘린더로 돌아가기</span>
+        <span>{onCopy ? "캘린더로 돌아가기" : "처음으로"}</span>
       </Link>
     </div>
   );
