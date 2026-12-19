@@ -20,10 +20,15 @@
 | 1 | 12/19 14:55 | 백엔드 | 개발 | Claude Code + Supabase MCP | `users` 테이블 생성·검증 | "PLANNING.md 7장 기준으로 회원 스키마 작성, 원격 DB에 마이그레이션 적용 후 제약·권한 테스트" | `supabase/schema.sql` users 섹션, 마이그레이션 `create_users`, 제약 테스트 9개 통과(트랜잭션 롤백으로 데이터 미잔류) | 회원가입을 쿠키 토큰에서 구글 로그인으로 바꾸기로 직접 결정, 연락처 종류 구분·시연 계정 분리(`is_demo`) 방식 선택. AI가 프로젝트 기본 권한이 anon에게 열려 있음을 발견해 권한 회수 추가 | 마이그레이션 `create_users` |
 | 2 | 12/19 | 백엔드 | 인프라 | Claude Code + Supabase MCP | DB 리전 변경 | "프로젝트 리전 확인" | 첫 프로젝트가 런던(eu-west-2)이라 한국 사용자·Vercel 기준 지연이 크다고 지적, 서울/런던 유지 두 안 제시 | 데이터가 없는 지금 서울(ap-northeast-2) 프로젝트 `yapp-30-seoul`로 다시 만들기로 결정, 같은 마이그레이션 재적용 후 테스트 9개 재통과 | 마이그레이션 `create_users` (yapp-30-seoul) |
 | 3 | 12/19 15:04 | 백엔드 | 개발 | Claude Code (skill-creator) | AI 활용 History 기록 스킬 제작 | "AI_HISTORY_backend.md에 AI 활용 기록을 남길 수 있도록 스킬 하나 만들어보자" | .claude/skills/ai-history (SKILL.md + 표에 한 줄을 추가하는 append_row.py). 번호 자동, 한국 시각 기본값, \| 이스케이프, 예시 줄 정리, 필수 칸 검사. 복사본으로 테스트 5개 통과 | 스킬 위치(레포에 커밋해 팀 공유), 기록 시점(요청 시 + 작업 후 제안), 사람의 판단 칸 채우는 방식(대화에서 찾고 없으면 질문), 테스트 수준(실제 작업으로 가벼운 확인)을 AI가 제시한 선택지에서 직접 결정 | PR #4 (`.claude/skills/ai-history/`) |
+| 4 | 12/19 14:52 | 팀 공통 | 기획 | Claude Code (pm-skills discover, grilling) | 캘린더·질문 답변 규칙 확정과 기능 문서화 | "캘린더, 질문 답변에 관해 그릴링 → 그릴링한 영역만 team-repo docs에 feature별로 문서화" | 질문 2라운드(13개)로 규칙 확정, docs/features/01-calendar.md·02-question-answer.md·99-demo-mode.md·README.md 작성. 칸 상태 4종, KST 열림, give-to-get 서버 검증, 수정 불가, 완료 기준 표 포함. 원격 PLANNING.md(구글 로그인 전환)와 비교해 인증·시연 문구를 맞춘 뒤 커밋 | AI 추천(19~24일 6칸)과 달리 12/1~24 24칸으로 결정, 상대 답변 여부는 내가 답하기 전까지 감추기로 선택(AI는 공개 추천). 글자 수는 그릴링의 200자 대신 팀 결정 500자로 정리. 시연 모드는 후순위로 미루고 별도 문서로 분리. AI가 그릴링하지 않은 가입·매칭, 최종 선택 문서까지 쓴 것을 지적해 삭제 | PR #1 (docs/features/) |
+| 5 | 12/19 14:52 | 팀 공통 | 기획 | Claude Code | 질문 답변에 이미지·영상 첨부 설계 | "질문 답변에 이미지나 영상 같은 리소스도 가능하도록 문서 수정, Supabase Storage 사용" | 02-question-answer.md에 첨부 규칙 추가: 비공개 버킷 + 서명 URL로 상대 첨부도 give-to-get 유지, 서버 발급 업로드 URL로 브라우저가 fetch 업로드(Vercel 본문 4.5MB 제한 때문), answers 스키마·AnswerView 타입·INVALID_MEDIA 에러, 첨부 테스트 7개. 원칙 예외(브라우저 직접 업로드)와 EXIF·얼굴 사진 문제를 열린 질문으로 남김 | 답변에 이미지·영상을 허용하기로 직접 결정하고 저장소로 Supabase Storage 지정. 형식·용량 제한과 직접 업로드 예외는 팀 확인 사항으로 보류 | PR #1 (docs/features/02-question-answer.md) |
+| 6 | 12/19 15:05 | 팀 공통 | 기획 | Claude Code (grilling) | 최종 선택·결과 규칙 확정과 문서화 | "PLANNING 문서 기반으로 회원 쪽 제외하고 남은 기능들 그릴링 → 기능 문서 추가와 PLANNING 반영" | 질문 2라운드(12개)로 확정, docs/features/03-decision-result.md 추가(결과 상태 NOT_DECIDED/PENDING/SUCCESS/FAILED, 화면별 이동, 완료 기준 14개). PLANNING.md에 24칸 운영 기간, 24일 답변 후 선택, 확인 창, NOT_DECIDED, 실패 화면 반영 | /decision 답변 요약은 AI 추천(둘 다 답한 칸 요약)과 달리 빼기로 결정. 거절한 쪽에 즉시 종료 화면을 보여주자는 AI 추천을 거절하고, 상대도 선택하거나 마감이 지나야 결과를 보게 함. 실패 화면 버튼은 캘린더 다시 보기 대신 처음으로. 마감 후 미선택은 실패로 간주, 개인정보 삭제는 MVP에서 제외 | PR #2 (docs/features/03-decision-result.md, PLANNING.md) |
 
 ## 버린 제안 / 실패 기록
 
 | # | 시각 | AI 제안 | 버린 이유 |
 |---|---|---|---|
-| | | | |
+| 1 | 12/19 | PRD와 시나리오 문서를 Claude Docs 아티팩트로 작성 | 아티팩트가 아니라 팀 레포 docs 안에 기능별로 문서화하기로 함 |
+| 2 | 12/19 15:05 | 내가 거절하면 상대 선택과 관계없이 바로 종료 화면 표시 | 상대방도 선택까지 마친 뒤에 결과 이후 화면을 볼 수 있어야 함 |
+| 3 | 12/19 15:05 | 최종 선택 화면에 둘 다 답한 칸의 답변 요약 표시 | 프로토타입에서는 성공 시 이름·연락처, 실패 시 별도 화면만 필요 |
 
