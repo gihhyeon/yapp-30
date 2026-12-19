@@ -191,9 +191,9 @@ supabase/
 
 ### 답변
 - 질문당 답변 1개, 등록 후 수정 불가
-- 답변은 최대 500자
+- 답변은 텍스트(최대 500자)와 사진(JPG·PNG 1장, 최대 4MB) 중 하나 이상. 사진은 비공개 Storage 버킷 `answer-images`에 서버가 올리고, 서명 URL(1시간)로만 보여줌. 상세는 `docs/features/02-question-answer.md`
 - 상대방 답변을 보려면 반드시 내 답변이 먼저 등록되어 있어야 함 (서버에서 검증)
-- 조건이 안 맞으면 상대방 답변은 API 응답에 아예 포함하지 않음 (`partnerAnswer: null`)
+- 조건이 안 맞으면 상대방 답변은 API 응답에 아예 포함하지 않음 (`partnerAnswer: null`). 상대 사진의 서명 URL도 만들지 않음
 
 ### 최종 선택
 - 24일 질문이 열리고, 내가 24일 질문에 답변한 뒤에만 선택 가능 (상대방 답변 여부는 무관). 24일 질문 상세에서 내 답변이 있으면 "최종 선택하기" 버튼 표시
@@ -271,9 +271,11 @@ create table answers (
   match_id uuid not null references matches(id),
   user_id uuid not null references users(id),
   day int not null references daily_questions(day),
-  content text not null check (char_length(content) <= 500),
+  content text check (char_length(btrim(content)) between 1 and 500),  -- 사진만 보내면 null
+  image_path text,                            -- answer-images 버킷 경로, 사진 없으면 null
   created_at timestamptz not null default now(),
-  unique (match_id, user_id, day)
+  unique (match_id, user_id, day),
+  check (content is not null or image_path is not null)
 );
 
 create table decisions (
@@ -369,7 +371,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 | GET | `/api/me` | 등록 여부, 내 닉네임 조회 (매칭 상태는 매칭 작업에서 추가) |
 | GET | `/api/calendar` | 1일 ~ 24일 칸별 상태 목록 |
 | GET | `/api/questions/[day]` | 질문, 내 답변, 상대방 답변 (조건 충족 시) |
-| POST | `/api/questions/[day]/answers` | 내 답변 등록 |
+| POST | `/api/questions/[day]/answers` | 내 답변 등록 (`multipart/form-data`: `content`, `image`) |
 | POST | `/api/decisions` | 최종 선택 등록 |
 | GET | `/api/result` | 매칭 결과, 성공 시 상대방 프로필 카드 |
 
@@ -389,7 +391,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
   "day": 20,
   "question": "올해 크리스마스에 꼭 먹고 싶은 음식은?",
   "status": "WAITING",
-  "myAnswer": "케이크 한 판 혼자 다 먹기",
+  "myAnswer": { "content": "케이크 한 판 혼자 다 먹기", "imageUrl": null },
   "partnerAnswer": null
 }
 ```
@@ -424,6 +426,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 | `DECISION_CLOSED` | 403 | 마감(12/25 00:00 KST) 이후 최종 선택 시도 |
 | `INVALID_INPUT` | 400 | 필수값 누락, 글자 수 초과 |
 | `INTERNAL_ERROR` | 500 | DB 조회 실패 등 서버 오류 |
+| `INVALID_MEDIA` | 400 | 답변 사진이 JPG·PNG가 아니거나 4MB 초과 |
 
 ### 공용 타입 (`types/index.ts`)
 
@@ -439,12 +442,17 @@ export interface CalendarDay {
   status: DayStatus;
 }
 
+export interface AnswerView {
+  content: string | null;
+  imageUrl: string | null; // 서명 URL, 1시간 유효
+}
+
 export interface QuestionDetail {
   day: number;
   question: string;
-  status: DayStatus;
-  myAnswer: string | null;
-  partnerAnswer: string | null;
+  status: Exclude<DayStatus, "LOCKED">;
+  myAnswer: AnswerView | null;
+  partnerAnswer: AnswerView | null;
 }
 ```
 
@@ -528,6 +536,7 @@ export interface QuestionDetail {
 | 일일 질문 24개 | 질문 목록 확정 후 `schema.sql` 시드에 반영 | |
 | 답변 수정 | 불가 / 상대방이 답변하기 전까지만 가능 | 불가 |
 | 답변 글자 수 제한 | 기본 200자 | 500자 |
+| 답변 사진 | 없음 / 사진 / 사진·영상 | 사진 1장(JPG·PNG, 4MB), 서버 경유 업로드, EXIF 유지 |
 | 스타일링 | Tailwind CSS / 기타 | 프론트 개발자 재량 |
 | 공개 연락처 | 전화번호 / 인스타그램 ID | 둘 중 하나 선택, `contact_type`으로 구분 |
 | 회원가입·로그인 | 쿠키 토큰 / 구글 로그인 | 구글 로그인만 (Supabase Auth OAuth) |
@@ -577,3 +586,4 @@ export interface QuestionDetail {
 | 12/19 | 운영 기간 24일(24칸)로 변경, 지난 날짜 늦은 답변 허용, 최종 선택은 24일 내 답변 후에만 가능, 선택 확인 창, `/decision` 답변 요약 제거, 결과 상태 `NOT_DECIDED` 추가, 실패 화면 "처음으로" 버튼, 상세는 `docs/features/03-decision-result.md` |
 | 12/19 | `users` 원격 DB 적용(마이그레이션 `create_users`): 이름 1~50자 check 추가, anon/authenticated 테이블 권한 회수 |
 | 12/19 | 구글 로그인 구현: `POST /auth/logout` 추가, `/api/me` 응답 확정(매칭 상태는 매칭 작업에서), 로그인 실패 시 `/?error=login_failed`, `INTERNAL_ERROR`(500) 추가, 설정 체크리스트에 테스트 사용자·개인정보처리방침·Branding 항목 추가 |
+| 12/19 | 답변에 사진 첨부 추가: JPG·PNG 1장 4MB, 비공개 버킷 `answer-images` + 서명 URL, 서버가 multipart로 받아 업로드(브라우저 직접 업로드 없음), HEIC·영상 제외, EXIF 유지, `answers.image_path` 추가·`content` nullable, `INVALID_MEDIA` 에러, `QuestionDetail` 답변을 `AnswerView` 객체로 변경 |
