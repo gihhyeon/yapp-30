@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isQuestionOpen } from "@/lib/date";
-import type { ActiveMatch } from "@/lib/match";
+import { getActiveMatch, type ActiveMatch } from "@/lib/match";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { AnswerView, CalendarDay, DayStatus, QuestionDetail } from "@/types";
 
@@ -52,6 +52,23 @@ export async function getQuestion(day: number): Promise<{ content: string; open:
     .maybeSingle();
   if (error) throw error;
   return data && { content: data.content, open: isQuestionOpen(data.open_at) };
+}
+
+/** 일자 검사 → 매칭 → 질문 열림 → 상세. GET route와 서버 페이지가 같이 쓴다. */
+export async function loadQuestionDetail(userId: string, rawDay: string): Promise<
+  | { ok: true; detail: QuestionDetail }
+  | { ok: false; code: "INVALID_INPUT" | "NOT_MATCHED" | "QUESTION_LOCKED" }
+> {
+  const day = parseDay(rawDay);
+  if (day === null) return { ok: false, code: "INVALID_INPUT" };
+
+  const match = await getActiveMatch(userId);
+  if (!match) return { ok: false, code: "NOT_MATCHED" };
+
+  const question = await getQuestion(day);
+  if (!question?.open) return { ok: false, code: "QUESTION_LOCKED" };
+
+  return { ok: true, detail: await getQuestionDetail(userId, match, day, question.content) };
 }
 
 /** 이미 답했는지 (업로드 전에 확인해서 버려질 파일을 만들지 않으려고) */
