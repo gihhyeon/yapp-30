@@ -1,0 +1,180 @@
+@font-face {
+  font-family: "Result Pretendard";
+  src: url("/fonts/Pretendard-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+.screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-top: 134.3px;
+  font: 600 18px / 26px "Result Pretendard", sans-serif;
+  letter-spacing: -0.6px;
+}
+
+.success {
+  color: #fff;
+  background: #01431d;
+}
+
+.fail {
+  color: #000;
+  background: #fff;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-inline: 12px;
+  text-align: center;
+}
+
+.success .content {
+  gap: 22.26px;
+}
+
+.fail .content {
+  gap: 52.73px;
+}
+
+.title {
+  width: 320px;
+  max-width: 100%;
+}
+
+.fail .title {
+  width: 266px;
+}
+
+.title h1 {
+  font-size: clamp(17px, 6.25vw, 24px);
+  font-weight: 700;
+  line-height: 50px;
+  letter-spacing: normal;
+  transform: translateY(2px);
+}
+
+.snow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.snow span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 60.54px;
+  width: 243px;
+  max-width: 100%;
+  padding: 15px 0 66.1px;
+  background: #fa342c;
+}
+
+.cardHeading {
+  display: grid;
+  justify-items: center;
+  gap: 7.99px;
+  width: 100%;
+}
+
+.cardHeading h2 {
+  font: inherit;
+}
+
+.cardDecoration {
+  display: grid;
+  place-items: center;
+  width: 220px;
+  max-width: 100%;
+  height: 74px;
+  background-image: url("/images/result-dots.svg"), url("/images/result-dots.svg");
+  background-position: 20.99px 35.86px, 158.29px 35.86px;
+  background-repeat: no-repeat;
+}
+
+.cardDecoration img {
+  width: 70.12px;
+  height: 55.62px;
+}
+
+.contacts {
+  display: grid;
+  gap: 16px;
+  align-self: stretch;
+  padding-inline: 14.55px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.contacts div {
+  display: grid;
+  gap: 4px;
+}
+
+.contacts dt {
+  font-size: 12px;
+  line-height: 16px;
+  color: rgb(255 255 255 / 72%);
+}
+
+.failMessage img {
+  display: block;
+  width: 322.66px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 322.66 / 255.98;
+  margin-inline: auto;
+  object-fit: cover;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  padding: 20px 20px calc(20px + max(14px, env(safe-area-inset-bottom)));
+  text-align: center;
+}
+
+.mainAction,
+.subAction {
+  font-family: inherit;
+  font-weight: 600;
+  color: #fff;
+}
+
+.mainAction {
+  display: block;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 28px;
+  background: #000000e3;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: 0.0057em;
+  cursor: pointer;
+}
+
+.subAction {
+  padding-block: 8px;
+  font-size: 14px;
+  line-height: 1.429;
+  letter-spacing: 0.0145em;
+}
+
+.subAction span {
+  display: block;
+  padding-block: 4px;
+}
