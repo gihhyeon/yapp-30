@@ -18,34 +18,32 @@ const snowflakes = [
 ];
 
 export function ResultSuccess({
-  nickname = "익명의 루돌프",
-  name = "김루돌",
-  phone = "010-1234-5678",
-  instagram = "@rudolph_1225",
-  onCopyAction,
+  nickname,
+  name,
+  phone,
+  instagram,
 }: {
-  nickname?: string;
-  name?: string;
-  phone?: string;
-  instagram?: string;
-  onCopyAction?: () => void | Promise<void>;
+  nickname: string;
+  name: string;
+  phone: string | null;
+  instagram: string | null;
 }) {
   const [copyLabel, setCopyLabel] = useState("연락처 복사하기");
-  const contacts = [
-    ["이름", name],
-    ["전화번호", phone],
-    ["인스타아이디", instagram],
-  ];
+  const contacts: { label: string; value: string; href?: string }[] = [{ label: "이름", value: name }];
+  if (phone) contacts.push({ label: "전화번호", value: phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3") });
+  if (instagram) {
+    contacts.push({
+      label: "인스타아이디",
+      value: `@${instagram}`,
+      href: `https://instagram.com/${encodeURIComponent(instagram)}`,
+    });
+  }
 
   async function copyContacts() {
     try {
-      if (onCopyAction) {
-        await onCopyAction();
-      } else {
-        await navigator.clipboard.writeText(
-          contacts.map(([label, value]) => `${label}: ${value}`).join("\n"),
-        );
-      }
+      await navigator.clipboard.writeText(
+        contacts.map(({ label, value }) => `${label}: ${value}`).join("\n"),
+      );
       setCopyLabel("연락처를 복사했어요");
     } catch {
       setCopyLabel("다시 복사하기");
@@ -85,10 +83,10 @@ export function ResultSuccess({
             <h2 id="result-profile-title">{nickname}님의 정체는</h2>
           </header>
           <dl className={styles.contacts}>
-            {contacts.map(([label, value]) => (
+            {contacts.map(({ label, value, href }) => (
               <div key={label}>
                 <dt>{label}</dt>
-                <dd>{value}</dd>
+                <dd>{href ? <a href={href}>{value}</a> : value}</dd>
               </div>
             ))}
           </dl>
