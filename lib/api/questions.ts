@@ -1,10 +1,11 @@
-import type { AnswerView, QuestionDetail as ApiQuestionDetail } from "@/types";
+import type { AnswerView, QuestionDetail } from "@/types";
 
-// 화면이 쓰는 형태. 공용 QuestionDetail(API 응답)에 상대 닉네임을 더한다.
-// TODO(백엔드): GET/POST /api/questions/[day] 응답에 partnerNickname(users.nickname) 추가 필요
-export type QuestionDetail = ApiQuestionDetail & { partnerNickname: string };
+const questionErrorCodes = [
+  "UNAUTHORIZED", "NOT_REGISTERED", "QUESTION_LOCKED", "NOT_MATCHED",
+  "ALREADY_ANSWERED", "INVALID_MEDIA", "INVALID_INPUT", "INTERNAL_ERROR",
+] as const;
 
-type QuestionErrorCode = "QUESTION_LOCKED" | "NOT_MATCHED" | "ALREADY_ANSWERED";
+type QuestionErrorCode = (typeof questionErrorCodes)[number];
 
 export class QuestionError extends Error {
   constructor(public readonly code: QuestionErrorCode) {
@@ -13,8 +14,32 @@ export class QuestionError extends Error {
   }
 }
 
-// The unmocked fixture models a calendar with questions open through December 19.
-const lastOpenFixtureDay = 19;
+type AnswerDraft = { content: string; image: File | null };
+
+async function fetchQuestionDetail(url: string, init?: RequestInit): Promise<QuestionDetail> {
+  const response = await fetch(url, init);
+  if (response.ok) return response.json();
+
+  const body = await response.json().catch(() => null);
+  const code = questionErrorCodes.find((code) => code === body?.error);
+  throw new QuestionError(code ?? "INTERNAL_ERROR");
+}
+
+const liveQuestionApi = {
+  getQuestionDetail(day: number) {
+    return fetchQuestionDetail(`/api/questions/${day}`, { cache: "no-store" });
+  },
+  submitAnswer(day: number, { content, image }: AnswerDraft) {
+    const body = new FormData();
+    if (content) body.set("content", content);
+    if (image) body.set("image", image);
+    return fetchQuestionDetail(`/api/questions/${day}/answers`, { method: "POST", body });
+  },
+};
+
+export function questionApiFor(mock: string | string[] | undefined) {
+  return mockQuestionApiFor(mock) ?? liveQuestionApi;
+}
 
 const myAnswer: AnswerView = {
   content: "여름에 혼자 떠난 제주 여행이요. 처음으로 오롯이 나를 위해 시간을 쓴 날이라 아직도 생생해요.",
@@ -59,20 +84,18 @@ const developmentScenarios = new Set([
 ]);
 const savedDetails = new Map<string, QuestionDetail>();
 
-export function questionApiFor(mock: string | string[] | undefined) {
-  const scenario = process.env.NODE_ENV === "development" &&
-    typeof mock === "string" && developmentScenarios.has(mock)
-    ? mock
-    : undefined;
+export function mockQuestionApiFor(scenario: string | string[] | undefined) {
+  if (process.env.NODE_ENV !== "development" ||
+    typeof scenario !== "string" || !developmentScenarios.has(scenario)) return null;
 
   function storageKey(day: number) {
-    return `${scenario ?? "default"}:${day}`;
+    return `${scenario}:${day}`;
   }
 
   async function getQuestionDetail(day: number): Promise<QuestionDetail> {
     if (
       !Number.isInteger(day) || day < 1 || day > 24 ||
-      scenario === "LOCKED" || (!scenario && day > lastOpenFixtureDay)
+      scenario === "LOCKED"
     ) {
       throw new QuestionError("QUESTION_LOCKED");
     }
@@ -100,7 +123,7 @@ export function questionApiFor(mock: string | string[] | undefined) {
 
   async function submitAnswer(
     day: number,
-    { content, image }: { content: string; image: File | null },
+    { content, image }: AnswerDraft,
   ): Promise<QuestionDetail> {
     await new Promise<void>((resolve) => setTimeout(resolve, 250));
 
