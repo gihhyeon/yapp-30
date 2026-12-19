@@ -8,16 +8,16 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
+import { normalizeInstagram, normalizePhone } from "@/lib/contact";
 import styles from "./page.module.css";
 
 type Props = {
   isAuthenticated: boolean;
-  initialSuggestedName: string | null;
   loginFailed: boolean;
 };
 
 type MeResponse =
-  | { registered: true; nickname: string }
+  | { registered: true; nickname: string; matched: boolean }
   | { registered: false; suggestedName: string | null };
 
 type FieldErrors = Partial<
@@ -57,7 +57,12 @@ function isMeResponse(value: unknown): value is MeResponse {
   }
 
   if (value.registered === true) {
-    return "nickname" in value && typeof value.nickname === "string";
+    return (
+      "nickname" in value &&
+      typeof value.nickname === "string" &&
+      "matched" in value &&
+      typeof value.matched === "boolean"
+    );
   }
 
   return (
@@ -205,12 +210,10 @@ function LoginLanding({ loginFailed }: { loginFailed: boolean }) {
 
 function ProfileForm({
   initialSuggestedName,
-  meError,
-  onRetry,
+  onRegistrationChange,
 }: {
   initialSuggestedName: string | null;
-  meError: string | null;
-  onRetry: () => void;
+  onRegistrationChange: () => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialSuggestedName ?? "");
@@ -220,33 +223,36 @@ function ProfileForm({
   const [sharingConsent, setSharingConsent] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
 
     const nextErrors: FieldErrors = {};
     const trimmedName = name.trim();
-    const normalizedPhone = phone.replace(/\D/g, "");
-    const normalizedInstagram = instagram.trim().replace(/^@/, "").toLowerCase();
+    const normalizedPhone = normalizePhone(phone);
+    const normalizedInstagram = normalizeInstagram(instagram);
 
     if (!trimmedName) {
       nextErrors.name = "이름을 입력해 주세요.";
-    } else if (Array.from(trimmedName).length > 50) {
+    } else if (trimmedName.length > 50) {
       nextErrors.name = "이름은 50자 이내로 입력해 주세요.";
     }
 
-    if (normalizedPhone && normalizedInstagram) {
-      nextErrors.phone = "연락처는 전화번호 또는 인스타그램 중 하나만 입력해 주세요.";
-      nextErrors.instagram = nextErrors.phone;
-    } else if (!normalizedPhone && !normalizedInstagram) {
-      nextErrors.phone = "전화번호 또는 인스타그램 아이디를 입력해 주세요.";
-    } else if (normalizedPhone && !/^01[0-9]{8,9}$/.test(normalizedPhone)) {
+    if (!normalizedPhone.ok) {
       nextErrors.phone = "휴대폰 번호를 확인해 주세요.";
-    } else if (
-      normalizedInstagram &&
-      !/^[a-z0-9._]{1,30}$/.test(normalizedInstagram)
-    ) {
+    }
+    if (!normalizedInstagram.ok) {
       nextErrors.instagram = "인스타그램 아이디를 확인해 주세요.";
+    }
+    if (
+      normalizedPhone.ok &&
+      normalizedInstagram.ok &&
+      !normalizedPhone.value &&
+      !normalizedInstagram.value
+    ) {
+      nextErrors.phone = "전화번호 또는 인스타그램 아이디를 입력해 주세요.";
     }
 
     if (!privacyConsent || !sharingConsent) {
@@ -258,9 +264,32 @@ function ProfileForm({
 
     if (Object.keys(nextErrors).length > 0) return;
 
-    setSubmitMessage(
-      "입력 내용을 확인했어요. 정보 등록 기능이 연결되면 저장할 수 있어요.",
-    );
+    setIsSubmitting(true);
+    try {
+      const response = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          phone,
+          instagram,
+          privacyAgreed: privacyConsent,
+          disclosureAgreed: sharingConsent,
+        }),
+      });
+
+      if (response.ok || response.status === 409 || response.status === 401) {
+        onRegistrationChange();
+        return;
+      }
+
+      const error = await response.json();
+      setSubmitMessage(error.message ?? "정보를 저장하지 못했어요. 다시 시도해 주세요.");
+    } catch {
+      setSubmitMessage("정보를 저장하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -452,24 +481,16 @@ function ProfileForm({
             )}
           </fieldset>
 
-          {meError && (
-            <div className={styles.statusMessage} role="alert">
-              <p>{meError}</p>
-              <button type="button" onClick={onRetry}>
-                다시 시도
-              </button>
-            </div>
-          )}
           {submitMessage && (
-            <p className={styles.statusMessage} role="status">
+            <p className={styles.statusMessage} role="alert">
               {submitMessage}
             </p>
           )}
         </div>
 
         <div className={styles.actionArea}>
-          <button className={styles.startButton} type="submit">
-            시작하기
+          <button className={styles.startButton} type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "저장 중…" : "시작하기"}
           </button>
         </div>
       </form>
@@ -477,71 +498,86 @@ function ProfileForm({
   );
 }
 
-export default function OnboardingScreen({
-  isAuthenticated,
-  initialSuggestedName,
-  loginFailed,
-}: Props) {
+export default function OnboardingScreen({ isAuthenticated, loginFailed }: Props) {
   const router = useRouter();
-  const [sessionExpired, setSessionExpired] = useState(false);
-  const [meError, setMeError] = useState<string | null>(null);
+  const [registration, setRegistration] = useState<MeResponse | "expired" | "error" | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+
+  function refreshRegistration() {
+    setRegistration(null);
+    setRetryCount((count) => count + 1);
+  }
 
   useEffect(() => {
     if (!isAuthenticated) return;
 
-    let active = true;
+    const controller = new AbortController();
 
     async function checkRegistration() {
       try {
-        const response = await fetch("/api/me", { cache: "no-store" });
+        const response = await fetch("/api/me", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
 
         if (response.status === 401) {
-          if (active) setSessionExpired(true);
+          if (!controller.signal.aborted) setRegistration("expired");
           return;
         }
 
-        if (!response.ok) {
-          throw new Error("Unable to load registration status.");
-        }
+        if (!response.ok) throw new Error("Unable to load registration status.");
 
         const data: unknown = await response.json();
-        if (!isMeResponse(data)) {
-          throw new Error("Unexpected registration status response.");
-        }
+        if (!isMeResponse(data)) throw new Error("Unexpected registration status response.");
+        if (controller.signal.aborted) return;
 
-        if (data.registered) {
-          router.replace("/calendar");
-          return;
-        }
+        setRegistration(data);
+        if (data.registered && data.matched) router.replace("/calendar");
       } catch {
-        if (active) {
-          setMeError(
-            "가입 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
-          );
-        }
+        if (!controller.signal.aborted) setRegistration("error");
       }
     }
 
     void checkRegistration();
-
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [isAuthenticated, retryCount, router]);
 
-  if (!isAuthenticated || sessionExpired) {
+  if (!isAuthenticated || registration === "expired") {
     return <LoginLanding loginFailed={loginFailed} />;
   }
 
+  if (registration === "error" || (registration?.registered && !registration.matched)) {
+    return (
+      <main className={styles.loadingFallback}>
+        <div className={styles.registrationStatus}>
+          {registration === "error" ? (
+            <p role="alert">가입 정보를 확인하지 못했어요. 다시 시도해 주세요.</p>
+          ) : (
+            <h1>상대를 찾는 중이에요.</h1>
+          )}
+          <button type="button" onClick={refreshRegistration}>
+            {registration === "error" ? "다시 시도" : "매칭 상태 확인"}
+          </button>
+          <form method="post" action="/auth/logout">
+            <button type="submit">로그아웃</button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  if (registration && !registration.registered) {
+    return (
+      <ProfileForm
+        initialSuggestedName={registration.suggestedName}
+        onRegistrationChange={refreshRegistration}
+      />
+    );
+  }
+
   return (
-    <ProfileForm
-      initialSuggestedName={initialSuggestedName}
-      meError={meError}
-      onRetry={() => {
-        setMeError(null);
-        setRetryCount((count) => count + 1);
-      }}
-    />
+    <main className={styles.loadingFallback} role="status">
+      가입 정보를 확인하고 있어요.
+    </main>
   );
 }

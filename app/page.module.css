@@ -17,6 +17,24 @@
   font-size: 14px;
 }
 
+.registrationStatus {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  color: #1a1c20;
+  text-align: center;
+}
+
+.registrationStatus button {
+  padding: 8px 16px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
 .loginScreen {
   position: relative;
   display: flex;
@@ -467,17 +485,6 @@
   line-height: 18px;
 }
 
-.statusMessage button {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #1a1c20;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .actionArea {
   flex: 0 0 auto;
   padding: 20px 20px max(14px, env(safe-area-inset-bottom));
@@ -499,6 +506,11 @@
 
 .startButton:hover {
   background: #2d3037;
+}
+
+.startButton:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 
 .visuallyHidden {
