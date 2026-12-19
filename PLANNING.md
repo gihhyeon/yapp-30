@@ -400,6 +400,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 {
   "day": 20,
   "question": "올해 크리스마스에 꼭 먹고 싶은 음식은?",
+  "partnerNickname": "졸린 루돌프",
   "status": "WAITING",
   "myAnswer": { "content": "케이크 한 판 혼자 다 먹기", "imageUrl": null },
   "partnerAnswer": null
@@ -463,6 +464,7 @@ export interface AnswerView {
 export interface QuestionDetail {
   day: number;
   question: string;
+  partnerNickname: string; // 상대 닉네임, 답변 여부와 관계없이 항상 포함
   status: Exclude<DayStatus, "LOCKED">;
   myAnswer: AnswerView | null;
   partnerAnswer: AnswerView | null;
@@ -603,3 +605,4 @@ export interface QuestionDetail {
 | 12/19 | 최종 선택·결과 구현: `decisions` 원격 적용(마이그레이션 `create_decisions`), `POST /api/decisions`, `GET /api/result`. 결과 응답에 `deadline`(마감 시각, 시연 모드면 `null`) 추가, 마감은 `lib/date.ts`의 `DECISION_DEADLINE` |
 | 12/19 | 시연 방식 변경: 별도 시연 배포 대신 배포 하나를 시연용으로 씀(`DEMO_MODE=true`), 날짜 제한 해제는 시연 계정 여부와 관계없이 모든 계정에 적용 |
 | 12/19 | 일일 질문 24개 문구 확정: `schema.sql` 시드 교체, 원격 DB 반영(마이그레이션 `seed_daily_questions`) |
+| 12/19 | 질문 상세 응답(`GET`·`POST /api/questions/[day]`)에 `partnerNickname` 추가 (프론트 요청, 이름·연락처는 계속 미포함) |

@@ -64,6 +64,7 @@ sequenceDiagram
 {
   "day": 20,
   "question": "올해 크리스마스에 꼭 먹고 싶은 음식은?",
+  "partnerNickname": "졸린 루돌프",
   "status": "WAITING",
   "myAnswer": {
     "content": "케이크 한 판 혼자 다 먹기",
@@ -106,6 +107,7 @@ export interface AnswerView {
 export interface QuestionDetail {
   day: number;
   question: string;
+  partnerNickname: string; // 상대 닉네임, 답변 여부와 관계없이 항상 포함
   status: "OPEN" | "WAITING" | "REVEALED";
   myAnswer: AnswerView | null;
   partnerAnswer: AnswerView | null;

@@ -17,6 +17,8 @@ export interface AnswerView {
 export interface QuestionDetail {
   day: number;
   question: string;
+  /** 상대 닉네임 (형용사 + 크리스마스 단어). 매칭 상대에게는 항상 공개 */
+  partnerNickname: string;
   status: Exclude<DayStatus, "LOCKED">;
   myAnswer: AnswerView | null;
   /** 내 답변이 없으면 상대가 답했어도 항상 null */
