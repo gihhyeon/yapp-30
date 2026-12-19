@@ -219,15 +219,16 @@ supabase/
 | 마감까지 미선택 | 상관없음 | 매칭 실패, 개인정보 비공개 |
 
 - 실패 시 누가 거절했는지, 거절인지 미선택인지 표시하지 않음 (거절당한 쪽의 상처 최소화)
-- 상대방 `name`, `contactType`, `contact`는 매칭 성공일 때만 `/api/result` 응답에 포함
-- 성공 화면의 필수 정보는 이름과 연락처(전화번호 또는 인스타그램 중 하나)뿐이며, 형태는 디자인에서 바뀔 수 있음
+- 상대방 `name`, `phone`, `instagram`은 매칭 성공일 때만 `/api/result` 응답에 포함 (입력하지 않은 연락처는 `null`)
+- 성공 화면의 필수 정보는 이름과 연락처(입력한 전화번호·인스타그램 모두)뿐이며, 형태는 디자인에서 바뀔 수 있음
 - 실패 화면은 거절·미선택 구분 없이 같은 문구 하나와 "처음으로"(`/`) 버튼
 
 ### 연락처
-- 종류는 전화번호(`PHONE`) 또는 인스타그램 ID(`INSTAGRAM`) 중 하나를 선택
+- 전화번호와 인스타그램 ID를 각각 입력할 수 있고, **하나 이상 필수** (시안 1-2)
 - 서버(`/api/users`)에서 저장 전에 정규화하고, DB에도 같은 형식 검사(check)를 둠
-  - 전화번호: 숫자만 남김 (`010-1234-5678` → `01012345678`), `01`로 시작하는 10~11자리
+  - 전화번호: 숫자만 남김 (`010-1234-5678` → `01012345678`), `01`로 시작하는 10~11자리 (`+82` 표기는 MVP 미지원)
   - 인스타그램: 앞의 `@` 제거, 소문자로 변환, 영문·숫자·`.`·`_` 1~30자
+  - 동의는 2개 모두 필수: 개인정보 수집·이용(`privacy_agreed`), 매칭 성사 시 상대에게 정보 공개(`disclosure_agreed`)
 - 결과 카드 표시: 전화번호는 `010-1234-5678` 형식, 인스타그램은 `@아이디`와 `https://instagram.com/아이디` 링크
 
 ---
@@ -238,16 +239,16 @@ supabase/
 create table users (
   id uuid primary key references auth.users(id) on delete cascade,  -- 구글 로그인 계정 id
   name text not null check (char_length(btrim(name)) between 1 and 50),
-  contact_type text not null check (contact_type in ('PHONE', 'INSTAGRAM')),
-  contact text not null,                      -- 정규화된 값 (아래 규칙)
   nickname text not null,
-  consent_agreed boolean not null check (consent_agreed),  -- 동의해야만 가입
   is_demo boolean not null default false,                  -- 시연 배포에서 가입한 계정
   created_at timestamptz not null default now(),
-  check (
-    (contact_type = 'PHONE' and contact ~ '^01[0-9]{8,9}$') or
-    (contact_type = 'INSTAGRAM' and contact ~ '^[a-z0-9._]{1,30}$')
-  )
+  phone text,                                              -- 정규화된 값 (아래 규칙), null 가능
+  instagram text,                                          -- 정규화된 값, null 가능
+  privacy_agreed boolean not null check (privacy_agreed),        -- [필수] 개인정보 수집·이용
+  disclosure_agreed boolean not null check (disclosure_agreed),  -- [필수] 성사 시 정보 공개
+  check (phone is null or phone ~ '^01[0-9]{8,9}$'),
+  check (instagram is null or instagram ~ '^[a-z0-9._]{1,30}$'),
+  check (phone is not null or instagram is not null)       -- 연락처 하나 이상
 );
 
 create table matches (
@@ -308,10 +309,11 @@ alter table decisions enable row level security;
 create or replace function register_user(
   p_user_id uuid,
   p_name text,
-  p_contact_type text,
-  p_contact text,
+  p_phone text,
+  p_instagram text,
   p_nickname text,
-  p_consent_agreed boolean,
+  p_privacy_agreed boolean,
+  p_disclosure_agreed boolean,
   p_is_demo boolean
 )
 returns uuid
@@ -324,8 +326,8 @@ begin
   -- 가입·매칭은 한 번에 하나씩만 실행 (트랜잭션 끝나면 자동 해제)
   perform pg_advisory_xact_lock(hashtext('register_user'));
 
-  insert into public.users (id, name, contact_type, contact, nickname, consent_agreed, is_demo)
-  values (p_user_id, p_name, p_contact_type, p_contact, p_nickname, p_consent_agreed, p_is_demo);
+  insert into public.users (id, name, phone, instagram, nickname, privacy_agreed, disclosure_agreed, is_demo)
+  values (p_user_id, p_name, p_phone, p_instagram, p_nickname, p_privacy_agreed, p_disclosure_agreed, p_is_demo);
 
   -- 같은 구분(실제/시연)에서 가장 오래 기다린 대기 매칭 하나
   select m.id into v_match_id
@@ -348,7 +350,7 @@ end;
 $$;
 
 -- Supabase는 public 스키마 함수를 anon 키로도 호출 가능하게 열어두므로 권한 회수 (service_role만 호출)
-revoke execute on function register_user(uuid, text, text, text, text, boolean, boolean)
+revoke execute on function register_user(uuid, text, text, text, text, boolean, boolean, boolean)
   from public, anon, authenticated;
 ```
 
@@ -366,7 +368,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 | GET | `/auth/callback` | 구글 로그인 완료, 세션 쿠키 저장 후 `/`로 이동 (실패·취소 시 `/?error=login_failed`) |
 | POST | `/auth/logout` | 로그아웃 후 `/`로 이동 (GET은 405: 링크 미리 불러오기로 로그아웃되는 것 방지) |
 | POST | `/api/users` | 로그인한 사용자의 개인정보 등록과 매칭 (`register_user` 호출) |
-| GET | `/api/me` | 등록 여부, 내 닉네임 조회 (매칭 상태는 매칭 작업에서 추가) |
+| GET | `/api/me` | 등록 여부, 내 닉네임, 상대 배정 여부(`matched`) 조회 |
 | GET | `/api/calendar` | 1일 ~ 24일 칸별 상태 목록 |
 | GET | `/api/questions/[day]` | 질문, 내 답변, 상대방 답변 (조건 충족 시) |
 | POST | `/api/questions/[day]/answers` | 내 답변 등록 |
@@ -377,8 +379,16 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 
 ```json
 { "registered": false, "suggestedName": "홍길동" }
-{ "registered": true, "nickname": "졸린 루돌프" }
+{ "registered": true, "nickname": "졸린 루돌프", "matched": true }
 ```
+
+### 요청·응답 예시: `POST /api/users`
+
+```json
+{ "name": "홍길동", "phone": "010-1234-5678", "instagram": "", "privacyAgreed": true, "disclosureAgreed": true }
+```
+
+- 성공 `201 { "nickname": "졸린 루돌프", "matched": false }`. 연락처 하나 이상·동의 2개 필수, 오류는 `INVALID_INPUT`, 재가입은 `ALREADY_REGISTERED`. 상세는 `docs/features/04-signup-matching.md`
 
 - `suggestedName`은 구글 계정 이름(없으면 `null`), 등록 화면 이름 칸 기본값으로만 사용. 상세는 `docs/features/00-login.md`
 
@@ -403,7 +413,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 { "status": "PENDING" }
 ```
 ```json
-{ "status": "SUCCESS", "partner": { "name": "홍길동", "contactType": "INSTAGRAM", "contact": "gildong.hong" } }
+{ "status": "SUCCESS", "partner": { "name": "홍길동", "phone": "01012345678", "instagram": null } }
 ```
 ```json
 { "status": "FAILED" }
@@ -529,7 +539,7 @@ export interface QuestionDetail {
 | 답변 수정 | 불가 / 상대방이 답변하기 전까지만 가능 | 불가 |
 | 답변 글자 수 제한 | 기본 200자 | 500자 |
 | 스타일링 | Tailwind CSS / 기타 | 프론트 개발자 재량 |
-| 공개 연락처 | 전화번호 / 인스타그램 ID | 둘 중 하나 선택, `contact_type`으로 구분 |
+| 공개 연락처 | 전화번호 / 인스타그램 ID | 각각 입력, 하나 이상 필수 (`phone`, `instagram`) |
 | 회원가입·로그인 | 쿠키 토큰 / 구글 로그인 | 구글 로그인만 (Supabase Auth OAuth) |
 | 서비스명 | | |
 
@@ -577,3 +587,4 @@ export interface QuestionDetail {
 | 12/19 | 운영 기간 24일(24칸)로 변경, 지난 날짜 늦은 답변 허용, 최종 선택은 24일 내 답변 후에만 가능, 선택 확인 창, `/decision` 답변 요약 제거, 결과 상태 `NOT_DECIDED` 추가, 실패 화면 "처음으로" 버튼, 상세는 `docs/features/03-decision-result.md` |
 | 12/19 | `users` 원격 DB 적용(마이그레이션 `create_users`): 이름 1~50자 check 추가, anon/authenticated 테이블 권한 회수 |
 | 12/19 | 구글 로그인 구현: `POST /auth/logout` 추가, `/api/me` 응답 확정(매칭 상태는 매칭 작업에서), 로그인 실패 시 `/?error=login_failed`, `INTERNAL_ERROR`(500) 추가, 설정 체크리스트에 테스트 사용자·개인정보처리방침·Branding 항목 추가 |
+| 12/19 | 시안 1-2에 맞춰 `users` 변경(마이그레이션 `alter_users_contacts`): `contact_type`/`contact` → `phone`/`instagram`(하나 이상 필수), `consent_agreed` → `privacy_agreed`/`disclosure_agreed`. `matches`·`register_user` 원격 적용(`create_matches`), `POST /api/users` 요청·응답 확정, `/api/me`에 `matched` 추가, `/api/result` 상대 정보는 `{ name, phone, instagram }` |
