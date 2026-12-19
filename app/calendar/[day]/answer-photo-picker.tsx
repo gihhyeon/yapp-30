@@ -58,7 +58,7 @@ export function AnswerPhotoPicker({
             aria-label="첨부 사진 삭제"
             disabled={disabled}
           >
-            <span aria-hidden="true">×</span>
+            <Image src="/images/question-close.svg" alt="" width={13} height={13} />
           </button>
         </div>
       ) : (
@@ -70,7 +70,7 @@ export function AnswerPhotoPicker({
           onClick={() => input.current?.click()}
           disabled={disabled}
         >
-          <span aria-hidden="true">+</span>
+          <Image src="/images/question-image.svg" alt="" width={24} height={24} />
           <span>0/1</span>
         </button>
       )}

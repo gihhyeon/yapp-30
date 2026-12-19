@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -10,7 +11,15 @@ import { BottomAction } from "./bottom-action";
 import styles from "./question-detail.module.css";
 
 function Avatar({ person, size }: { person: "self" | "partner"; size: "large" | "small" }) {
-  return <span aria-hidden="true" className={`${styles.avatar} ${styles[person]} ${styles[size]}`} />;
+  const src = person === "self"
+    ? "/images/onboarding-avatar-green.png"
+    : "/images/onboarding-avatar-red.png";
+
+  return (
+    <span aria-hidden="true" className={`${styles.avatar} ${styles[person]} ${styles[size]}`}>
+      <Image src={src} alt="" width={size === "large" ? 77 : 36} height={size === "large" ? 52 : 24} />
+    </span>
+  );
 }
 
 function AnswerSection({
@@ -23,7 +32,7 @@ function AnswerSection({
   children: ReactNode;
 }) {
   return (
-    <section className={styles.answerSection}>
+    <section>
       <h2 className={styles.answerTitle}>
         <Avatar person={person} size="small" />
         {title}
@@ -38,7 +47,7 @@ function AnswerBody({ answer, photoAlt }: { answer: AnswerView; photoAlt: string
     <>
       {answer.content !== null && <p className={styles.answer}>{answer.content}</p>}
       {answer.imageUrl && (
-        // The answer contract provides no dimensions. Use the browser's intrinsic size.
+        // Display the signed URL directly and crop to the photo card.
         // eslint-disable-next-line @next/next/no-img-element
         <img className={styles.answerPhoto} src={answer.imageUrl} alt={photoAlt} />
       )}
@@ -56,7 +65,7 @@ function LockedAnswer({ waiting }: { waiting: boolean }) {
         <span />
       </div>
       <div className={styles.lockedMessage}>
-        <span className={styles.lock} aria-hidden="true" />
+        <Image src="/images/question-lock.svg" alt="" width={24} height={24} />
         {waiting ? (
           <p>상대가 아직 답변하지 않았어요</p>
         ) : (
@@ -163,56 +172,61 @@ export function QuestionDetailScreen({
   }
 
   return (
-    <main className={canDecide || showComposer ? `${styles.screen} ${styles.withAction}` : styles.screen}>
+    <main
+      className={canDecide || showComposer ? `${styles.screen} ${styles.withAction}` : styles.screen}
+      data-status={detail.status}
+    >
       <header className={styles.header}>
         <Link href="/calendar" className={styles.back} aria-label="캘린더로 돌아가기">
-          <span aria-hidden="true" />
+          <Image src="/images/onboarding-back-icon.svg" alt="" width={24} height={24} />
         </Link>
         <p>{isToday ? "오늘의 질문" : `12월 ${day}일의 질문`}</p>
       </header>
 
-      <div className={styles.avatarPair}>
-        <Avatar person="self" size="large" />
-        <Avatar person="partner" size="large" />
-      </div>
+      <div className={styles.body}>
+        <div className={styles.avatarPair}>
+          <Avatar person="self" size="large" />
+          <Avatar person="partner" size="large" />
+        </div>
 
-      <div className={styles.questionBlock}>
-        <h1 className={styles.question}>{question}</h1>
-        <p className={styles.subtitle}>{partnerNickname}님과 {day}번째 질문 오고가는중</p>
-      </div>
+        <div>
+          <h1 className={styles.question}>{question}</h1>
+          <p className={styles.subtitle}>{partnerNickname}님과 {day}번째 질문 오고가는중</p>
+        </div>
 
-      <AnswerSection person="self" title="나">
-        {myAnswer ? (
-          <AnswerBody answer={myAnswer} photoAlt="내 답변에 첨부한 사진" />
-        ) : showComposer ? (
-          <form id={formId} onSubmit={handleSubmit}>
-            <div className={styles.editor}>
-              <textarea
-                ref={focusAnswer}
-                aria-label="내 답변"
-                maxLength={MAX_ANSWER_LENGTH}
-                onChange={(event) => setDraft(event.target.value)}
-                readOnly={isSubmitting}
-                rows={2}
-                value={draft}
-              />
-              <p className={styles.counter}>{content.length}/{MAX_ANSWER_LENGTH}</p>
-            </div>
-            <AnswerPhotoPicker disabled={isSubmitting} onSelect={setImage} />
-          </form>
-        ) : (
-          <button className={styles.answerPrompt} type="button" onClick={() => setIsWriting(true)}>
-            이곳을 눌러서 답변을 입력해 주세요.
-          </button>
-        )}
-      </AnswerSection>
-      <AnswerSection person="partner" title={partnerNickname}>
-        {myAnswer && partnerAnswer ? (
-          <AnswerBody answer={partnerAnswer} photoAlt={`${partnerNickname}님의 답변에 첨부된 사진`} />
-        ) : (
-          <LockedAnswer waiting={myAnswer !== null} />
-        )}
-      </AnswerSection>
+        <AnswerSection person="self" title="나">
+          {myAnswer ? (
+            <AnswerBody answer={myAnswer} photoAlt="내 답변에 첨부한 사진" />
+          ) : showComposer ? (
+            <form id={formId} onSubmit={handleSubmit}>
+              <div className={styles.editor}>
+                <textarea
+                  ref={focusAnswer}
+                  aria-label="내 답변"
+                  maxLength={MAX_ANSWER_LENGTH}
+                  onChange={(event) => setDraft(event.target.value)}
+                  readOnly={isSubmitting}
+                  rows={1}
+                  value={draft}
+                />
+                <p className={styles.counter}>{content.length}/{MAX_ANSWER_LENGTH}</p>
+              </div>
+              <AnswerPhotoPicker disabled={isSubmitting} onSelect={setImage} />
+            </form>
+          ) : (
+            <button className={styles.answerPrompt} type="button" onClick={() => setIsWriting(true)}>
+              이곳을 눌러서 답변을 입력해 주세요.
+            </button>
+          )}
+        </AnswerSection>
+        <AnswerSection person="partner" title={partnerNickname}>
+          {myAnswer && partnerAnswer ? (
+            <AnswerBody answer={partnerAnswer} photoAlt={`${partnerNickname}님의 답변에 첨부된 사진`} />
+          ) : (
+            <LockedAnswer waiting={myAnswer !== null} />
+          )}
+        </AnswerSection>
+      </div>
 
       {showComposer && (
         <BottomAction
