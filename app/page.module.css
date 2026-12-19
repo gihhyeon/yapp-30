@@ -35,6 +35,24 @@
   cursor: pointer;
 }
 
+.matchingAction {
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.0145em;
+  cursor: pointer;
+}
+
+.matchingLogout {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
 .loginScreen {
   position: relative;
   display: flex;

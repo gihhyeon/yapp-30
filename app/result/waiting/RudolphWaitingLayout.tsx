@@ -9,6 +9,7 @@ type Props = {
   headline: ReactNode;
   actionLabel: string;
   actionHref?: string;
+  footerActions?: ReactNode;
   children?: ReactNode;
 };
 
@@ -16,6 +17,7 @@ export function RudolphWaitingLayout({
   headline,
   actionLabel,
   actionHref,
+  footerActions,
   children,
 }: Props) {
   const actionClassName = `${screen.button} ${screen.filledButton} ${styles.pending}`;
@@ -67,6 +69,7 @@ export function RudolphWaitingLayout({
             {actionContent}
           </button>
         )}
+        {footerActions}
       </footer>
     </main>
   );
