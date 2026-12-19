@@ -57,6 +57,7 @@ app/
   page.tsx                    # 온보딩 (구글 로그인 버튼 → 프로필 입력)
   auth/login/route.ts         # signInWithOAuth({ provider: 'google' }) 후 구글로 리다이렉트
   auth/callback/route.ts      # exchangeCodeForSession 후 / 로 이동
+  auth/logout/route.ts        # POST만, signOut 후 / 로 이동
   calendar/page.tsx           # 캘린더 홈
   calendar/[day]/page.tsx     # 질문 상세
   decision/page.tsx           # 최종 선택
@@ -72,6 +73,7 @@ app/
 lib/
   supabase/server.ts          # service role 클라이언트 (server-only)
   supabase/session.ts         # 로그인 세션 클라이언트 (publishable 키 + 쿠키)
+  supabase/proxy.ts           # proxy.ts가 쓰는 세션 갱신·보호 경로 리다이렉트
   auth.ts                     # 세션에서 로그인 사용자 id 확인 (getClaims)
   nickname.ts                 # 형용사 + 크리스마스 단어 닉네임 생성
   date.ts                     # KST 날짜 계산, 시연 모드 처리
@@ -361,14 +363,24 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | `/auth/login` | 구글 로그인 시작 (Route Handler, `/api` 밖) |
-| GET | `/auth/callback` | 구글 로그인 완료, 세션 쿠키 저장 후 `/`로 이동 |
+| GET | `/auth/callback` | 구글 로그인 완료, 세션 쿠키 저장 후 `/`로 이동 (실패·취소 시 `/?error=login_failed`) |
+| POST | `/auth/logout` | 로그아웃 후 `/`로 이동 (GET은 405: 링크 미리 불러오기로 로그아웃되는 것 방지) |
 | POST | `/api/users` | 로그인한 사용자의 개인정보 등록과 매칭 (`register_user` 호출) |
-| GET | `/api/me` | 등록 여부, 내 닉네임, 매칭 상태 조회 |
+| GET | `/api/me` | 등록 여부, 내 닉네임 조회 (매칭 상태는 매칭 작업에서 추가) |
 | GET | `/api/calendar` | 1일 ~ 24일 칸별 상태 목록 |
 | GET | `/api/questions/[day]` | 질문, 내 답변, 상대방 답변 (조건 충족 시) |
 | POST | `/api/questions/[day]/answers` | 내 답변 등록 |
 | POST | `/api/decisions` | 최종 선택 등록 |
 | GET | `/api/result` | 매칭 결과, 성공 시 상대방 프로필 카드 |
+
+### 응답 예시: `GET /api/me`
+
+```json
+{ "registered": false, "suggestedName": "홍길동" }
+{ "registered": true, "nickname": "졸린 루돌프" }
+```
+
+- `suggestedName`은 구글 계정 이름(없으면 `null`), 등록 화면 이름 칸 기본값으로만 사용. 상세는 `docs/features/00-login.md`
 
 ### 응답 예시: `GET /api/questions/20`
 
@@ -411,6 +423,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 | `ALREADY_DECIDED` | 409 | 이미 최종 선택을 함 |
 | `DECISION_CLOSED` | 403 | 마감(12/25 00:00 KST) 이후 최종 선택 시도 |
 | `INVALID_INPUT` | 400 | 필수값 누락, 글자 수 초과 |
+| `INTERNAL_ERROR` | 500 | DB 조회 실패 등 서버 오류 |
 
 ### 공용 타입 (`types/index.ts`)
 
@@ -528,6 +541,9 @@ export interface QuestionDetail {
 - [ ] 승인된 리디렉션 URI에 Supabase 콜백 `https://<project-ref>.supabase.co/auth/v1/callback` 등록
 - [ ] Supabase 대시보드 Authentication → Providers → Google에 클라이언트 ID·시크릿 입력
 - [ ] Supabase Authentication → URL Configuration의 Redirect URLs에 `http://localhost:3000/auth/callback`, 실제 배포와 시연 배포 도메인의 `/auth/callback` 등록
+- [ ] 테스트 상태 동안 Google Auth Platform → Audience → Test users에 팀원·시연 계정 등록
+- [ ] 배포 후 `/privacy` 개인정보처리방침 페이지 작성
+- [ ] Google Auth Platform → Branding에 홈페이지 URL, 개인정보처리방침 URL, 승인된 도메인 입력
 - [ ] 구글 OAuth 동의 화면을 "프로덕션"으로 게시 (테스트 상태면 등록된 테스트 사용자만 로그인 가능)
 
 ---
@@ -560,3 +576,4 @@ export interface QuestionDetail {
 | 12/19 | 최종 선택 마감 12/25 00:00 KST 추가: 마감까지 미선택은 거절로 간주, 마감 후 결과 공개, `DECISION_CLOSED` 에러 추가 |
 | 12/19 | 운영 기간 24일(24칸)로 변경, 지난 날짜 늦은 답변 허용, 최종 선택은 24일 내 답변 후에만 가능, 선택 확인 창, `/decision` 답변 요약 제거, 결과 상태 `NOT_DECIDED` 추가, 실패 화면 "처음으로" 버튼, 상세는 `docs/features/03-decision-result.md` |
 | 12/19 | `users` 원격 DB 적용(마이그레이션 `create_users`): 이름 1~50자 check 추가, anon/authenticated 테이블 권한 회수 |
+| 12/19 | 구글 로그인 구현: `POST /auth/logout` 추가, `/api/me` 응답 확정(매칭 상태는 매칭 작업에서), 로그인 실패 시 `/?error=login_failed`, `INTERNAL_ERROR`(500) 추가, 설정 체크리스트에 테스트 사용자·개인정보처리방침·Branding 항목 추가 |
