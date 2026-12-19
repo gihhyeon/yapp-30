@@ -7,11 +7,11 @@
 
 ## 1. 서비스 개요
 
-12월 19일부터 24일까지 매일 질문 하나에 답하며 서로를 알아가고, 크리스마스이브에 최종 매칭 여부를 결정하는 1:1 익명 매칭 웹서비스.
+12월 1일부터 24일까지 매일 질문 하나에 답하며 서로를 알아가고, 크리스마스이브에 최종 매칭 여부를 결정하는 1:1 익명 매칭 웹서비스.
 
 | 항목 | 내용 |
 |---|---|
-| 운영 기간 | 12월 19일 ~ 24일 (6일) |
+| 운영 기간 | 12월 1일 ~ 24일 (24일) |
 | 핵심 경험 | 개인정보 등록 → 익명 매칭 → 일일 질문 교환 → 최종 선택 → 프로필 카드 공개 |
 | 개발 목표 | 해커톤 시간 안에 시연 가능한 웹 MVP |
 | 핵심 가설 | 사용자는 자신의 답변을 공개하는 대가로 상대방의 답변을 확인하고, 매일 쌓인 호기심을 바탕으로 크리스마스이브에 매칭 여부를 결정할 것이다 |
@@ -89,9 +89,9 @@ supabase/
 | 용어 | 의미 |
 |---|---|
 | 사용자 (User) | 구글 로그인 후 개인정보를 등록한 참가자 |
-| 매칭 (Match) | 두 사용자를 1:1로 연결한 단위. 6일 동안 유지됨 |
+| 매칭 (Match) | 두 사용자를 1:1로 연결한 단위. 24일 동안 유지됨 |
 | 상대방 (Partner) | 같은 매칭에 속한 다른 사용자 |
-| 일일 질문 (Daily Question) | 날짜별로 하나씩 열리는 질문. 19일부터 24일까지 총 6개 |
+| 일일 질문 (Daily Question) | 날짜별로 하나씩 열리는 질문. 1일부터 24일까지 총 24개 |
 | 답변 (Answer) | 사용자가 일일 질문에 작성한 내용 |
 | 최종 선택 (Decision) | 24일에 하는 선택. `매칭할래요(ACCEPT)` 또는 `여기까지 할래요(DECLINE)` |
 | 매칭 성사 | 양쪽 모두 ACCEPT를 선택한 상태 |
@@ -114,15 +114,16 @@ supabase/
 - 사용자 2명을 1:1로 연결 (성별 무관, 가입 순서대로)
 - 상대방의 개인정보를 알 수 없는 상태로 캘린더 시작
 
-### STEP 3. 일일 질문 교환 (19일 ~ 24일)
+### STEP 3. 일일 질문 교환 (1일 ~ 24일)
 - 매일 새로운 질문 1개 공개
 - 사용자가 오늘의 질문에 답변
 - **내 답변을 등록해야 상대방의 답변을 확인할 수 있음**
 - 상대방이 아직 답변하지 않았다면 대기 상태 표시
 - 이전 날짜의 질문과 답변은 다시 확인 가능
+- 지난 날짜 질문에도 늦게 답변 가능
 
 ### STEP 4. 최종 매칭 선택 (24일)
-- 24일 질문까지 확인한 뒤 매칭 여부 선택
+- 24일 질문에 답변한 뒤 매칭 여부 선택
 - `매칭할래요` / `여기까지 할래요`
 - 양쪽 모두 매칭을 수락해야 최종 성사
 
@@ -137,10 +138,10 @@ supabase/
 | 번호 | 화면 | 경로 | 주요 요소 |
 |---|---|---|---|
 | 1 | 온보딩 | `/` | 구글 로그인 버튼 → 개인정보 입력, 공개 동의 체크, 시작 버튼 |
-| 2 | 캘린더 홈 | `/calendar` | 19일 ~ 24일 날짜별 질문 카드 6칸, 각 칸의 상태 표시 |
+| 2 | 캘린더 홈 | `/calendar` | 1일 ~ 24일 날짜별 질문 카드 24칸, 각 칸의 상태 표시 |
 | 3 | 질문 상세 | `/calendar/[day]` | 오늘의 질문, 내 답변 입력, 상대방 답변 (잠김 / 대기 / 공개) |
-| 4 | 최종 선택 | `/decision` | 지금까지의 답변 요약, 매칭할래요 / 여기까지 할래요 버튼 |
-| 5 | 결과 화면 | `/result` | 성공 시 상대방 프로필 카드, 실패 시 종료 안내 |
+| 4 | 최종 선택 | `/decision` | 매칭할래요 / 여기까지 할래요 버튼, 누르면 "선택은 바꿀 수 없어요" 확인 창 |
+| 5 | 결과 화면 | `/result` | 대기 시 "상대방의 선택을 기다리는 중"과 마감 시각, 성공 시 상대방 이름·연락처 카드, 실패 시 별도 종료 화면과 "처음으로" 버튼 |
 
 - 매칭 대기 중인 사용자는 `/calendar` 대신 "상대방을 찾는 중" 화면을 보여줌
 - 로그인하지 않았거나 개인정보를 등록하지 않은 사용자가 `/calendar` 이하에 접근하면 `/`로 이동
@@ -182,7 +183,7 @@ supabase/
 ### 질문 공개
 - 날짜 기준은 **한국 시간(KST)**
 - 해당 날짜 00:00 KST에 그 날의 질문이 열림
-- 19일 질문은 서비스 시작 즉시 열림
+- 1일 질문은 서비스 시작 즉시 열림
 - **Vercel 서버는 UTC로 동작**하므로, 날짜 비교는 반드시 `lib/date.ts`의 KST 함수를 통해서만 함
 - 질문 공개 시각은 DB의 `open_at` (timestamptz)과 현재 시각을 비교해서 판단
 
@@ -193,14 +194,18 @@ supabase/
 - 조건이 안 맞으면 상대방 답변은 API 응답에 아예 포함하지 않음 (`partnerAnswer: null`)
 
 ### 최종 선택
-- 24일 질문이 열린 뒤에만 선택 가능
+- 24일 질문이 열리고, 내가 24일 질문에 답변한 뒤에만 선택 가능 (상대방 답변 여부는 무관). 24일 질문 상세에서 내 답변이 있으면 "최종 선택하기" 버튼 표시
+- 선택 전에 "선택은 바꿀 수 없어요" 확인 창을 띄움
 - **마감: 12월 25일 00:00 KST**. 마감 후에는 선택 불가 (`DECISION_CLOSED`)
 - 마감까지 선택하지 않은 사람은 **거절(DECLINE)로 간주** (DB에 행을 만들지 않고 결과 계산 시에만 적용)
 - 선택은 한 번만 가능하고 변경 불가
 - 결과는 **양쪽이 모두 선택했거나 마감이 지난 뒤** 공개
 - 마감 시각은 `lib/date.ts`의 상수 하나로 관리하고, 시연 모드에서는 마감을 적용하지 않음
 - 결과는 DB에 따로 저장하지 않고 `/api/result`에서 `decisions` 두 행을 읽어 매번 계산 (두 사람이 동시에 선택할 때 상태 갱신이 누락되는 경쟁 조건 방지). 매칭 상태(상대 대기 중 / 진행 중)는 `matches.user_b_id`가 비어 있는지로 판단
-- 마감 전에 한쪽만 선택한 상태에서는 "상대방의 선택을 기다리는 중" 표시 (마감 시각도 함께 안내)
+- 마감 전에 한쪽만 선택한 상태에서는 "상대방의 선택을 기다리는 중" 표시 (마감 시각도 함께 안내). 수락한 쪽과 거절한 쪽 모두 같음
+- 내가 아직 선택하지 않았으면 `/api/result`는 `NOT_DECIDED`를 반환하고, 화면은 `/decision`으로 이동. 마감이 지났으면 미선택도 거절로 계산해 `FAILED`
+- 선택한 뒤에는 캘린더 홈 상단에 "결과 확인하기" 버튼을 고정. 결과는 들어올 때마다 다시 계산하고 자동 새로고침은 하지 않음
+- 결과가 나온 뒤에도 캘린더의 지난 질문과 답변은 읽기 전용으로 계속 볼 수 있음
 
 ### 결과
 | 나 | 상대방 | 결과 |
@@ -213,6 +218,8 @@ supabase/
 
 - 실패 시 누가 거절했는지, 거절인지 미선택인지 표시하지 않음 (거절당한 쪽의 상처 최소화)
 - 상대방 `name`, `contactType`, `contact`는 매칭 성공일 때만 `/api/result` 응답에 포함
+- 성공 화면의 필수 정보는 이름과 연락처(전화번호 또는 인스타그램 중 하나)뿐이며, 형태는 디자인에서 바뀔 수 있음
+- 실패 화면은 거절·미선택 구분 없이 같은 문구 하나와 "처음으로"(`/`) 버튼
 
 ### 연락처
 - 종류는 전화번호(`PHONE`) 또는 인스타그램 ID(`INSTAGRAM`) 중 하나를 선택
@@ -252,7 +259,7 @@ create table matches (
 -- 결과(성공/실패)는 decisions에서 계산
 
 create table daily_questions (
-  day int primary key check (day between 19 and 24),
+  day int primary key check (day between 1 and 24),
   content text not null,
   open_at timestamptz not null                -- 예: '2026-12-20 00:00:00+09'
 );
@@ -355,7 +362,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 | GET | `/auth/callback` | 구글 로그인 완료, 세션 쿠키 저장 후 `/`로 이동 |
 | POST | `/api/users` | 로그인한 사용자의 개인정보 등록과 매칭 (`register_user` 호출) |
 | GET | `/api/me` | 등록 여부, 내 닉네임, 매칭 상태 조회 |
-| GET | `/api/calendar` | 19일 ~ 24일 칸별 상태 목록 |
+| GET | `/api/calendar` | 1일 ~ 24일 칸별 상태 목록 |
 | GET | `/api/questions/[day]` | 질문, 내 답변, 상대방 답변 (조건 충족 시) |
 | POST | `/api/questions/[day]/answers` | 내 답변 등록 |
 | POST | `/api/decisions` | 최종 선택 등록 |
@@ -376,6 +383,9 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 ### 응답 예시: `GET /api/result`
 
 ```json
+{ "status": "NOT_DECIDED" }
+```
+```json
 { "status": "PENDING" }
 ```
 ```json
@@ -395,7 +405,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 | `NOT_MATCHED` | 409 | 아직 상대방이 배정되지 않음 |
 | `QUESTION_LOCKED` | 403 | 아직 열리지 않은 질문에 접근 |
 | `ALREADY_ANSWERED` | 409 | 이미 답변한 질문에 다시 답변 |
-| `DECISION_NOT_OPEN` | 403 | 24일 이전에 최종 선택 시도 |
+| `DECISION_NOT_OPEN` | 403 | 24일 질문이 열리기 전이거나, 내가 24일 질문에 답하기 전에 최종 선택 시도 |
 | `ALREADY_DECIDED` | 409 | 이미 최종 선택을 함 |
 | `DECISION_CLOSED` | 403 | 마감(12/25 00:00 KST) 이후 최종 선택 시도 |
 | `INVALID_INPUT` | 400 | 필수값 누락, 글자 수 초과 |
@@ -405,7 +415,7 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 ```ts
 export type DayStatus = "LOCKED" | "OPEN" | "WAITING" | "REVEALED";
 export type MatchStatus = "WAITING" | "ACTIVE"; // API에서 user_b_id로 계산
-export type ResultStatus = "PENDING" | "SUCCESS" | "FAILED"; // API에서 decisions로 계산
+export type ResultStatus = "NOT_DECIDED" | "PENDING" | "SUCCESS" | "FAILED"; // API에서 decisions로 계산
 export type Choice = "ACCEPT" | "DECLINE";
 export type ContactType = "PHONE" | "INSTAGRAM";
 
@@ -427,7 +437,7 @@ export interface QuestionDetail {
 
 ## 9. 시연 모드
 
-- `DEMO_MODE=true`이면 실제 날짜와 관계없이 19일 ~ 24일 모든 질문 접근 가능
+- `DEMO_MODE=true`이면 실제 날짜와 관계없이 1일 ~ 24일 모든 질문 접근 가능
 - **시연은 별도 Vercel 배포**(`DEMO_MODE=true`)로 하고, Supabase 프로젝트는 실제 서비스와 같이 씀
   - 시연 배포에서 가입하면 서버가 `is_demo = true`로 저장 (`DEMO_MODE` 값을 그대로 넣음, 사용자가 고를 수 없음)
   - `register_user`가 `is_demo`가 같은 사람끼리만 짝지으므로 시연 계정이 실제 사용자와 매칭되지 않음
@@ -500,7 +510,7 @@ export interface QuestionDetail {
 |---|---|---|
 | 매칭 방식 | 가입 순서대로 2명씩 / 랜덤 | 가입 순서대로 2명씩, 성별 무관 |
 | 홀수 인원 처리 | 다음 사용자가 올 때까지 대기 화면 | 보류 (현재는 대기 화면) |
-| 일일 질문 6개 | 질문 목록 확정 후 `schema.sql` 시드에 반영 | |
+| 일일 질문 24개 | 질문 목록 확정 후 `schema.sql` 시드에 반영 | |
 | 답변 수정 | 불가 / 상대방이 답변하기 전까지만 가능 | 불가 |
 | 답변 글자 수 제한 | 기본 200자 | 500자 |
 | 스타일링 | Tailwind CSS / 기타 | 프론트 개발자 재량 |
@@ -546,3 +556,4 @@ export interface QuestionDetail {
 | 12/19 | 닉네임 규칙 추가: 서버 자동 생성(형용사 + 크리스마스 단어), 수정 불가, 중복 허용 |
 | 12/19 | 매칭 구조 변경: `matches.status` 삭제(대기 여부는 `user_b_id`로 판단), `join_match`를 가입+매칭을 한 번에 처리하는 `register_user`로 교체, 중복 매칭 방지 제약 추가, 시연 계정 분리를 위한 `users.is_demo` 추가(같은 Supabase, 별도 Vercel 시연 배포), 가입 동의 필수 check 추가 |
 | 12/19 | 최종 선택 마감 12/25 00:00 KST 추가: 마감까지 미선택은 거절로 간주, 마감 후 결과 공개, `DECISION_CLOSED` 에러 추가 |
+| 12/19 | 운영 기간 24일(24칸)로 변경, 지난 날짜 늦은 답변 허용, 최종 선택은 24일 내 답변 후에만 가능, 선택 확인 창, `/decision` 답변 요약 제거, 결과 상태 `NOT_DECIDED` 추가, 실패 화면 "처음으로" 버튼, 상세는 `docs/features/03-decision-result.md` |

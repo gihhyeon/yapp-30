@@ -6,9 +6,10 @@
 |---|---|---|---|
 | 1 | [캘린더](./01-calendar.md) | `/calendar` | `GET /api/calendar` |
 | 2 | [질문·답변](./02-question-answer.md) | `/calendar/[day]` | `GET /api/questions/[day]`, `POST /api/questions/[day]/media-upload`, `POST /api/questions/[day]/answers` |
+| 3 | [최종 선택·결과](./03-decision-result.md) | `/decision`, `/result` | `POST /api/decisions`, `GET /api/result` |
 | 후순위 | [시연 모드](./99-demo-mode.md) | - | - |
 
-가입·매칭과 최종 선택·결과는 아직 세부 결정 전이라 PLANNING.md만 따릅니다. 결정되면 이 폴더에 추가합니다.
+가입·매칭은 아직 세부 결정 전이라 PLANNING.md만 따릅니다. 결정되면 이 폴더에 추가합니다.
 
 ## 공통 규칙
 
