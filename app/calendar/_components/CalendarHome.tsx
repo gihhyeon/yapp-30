@@ -63,7 +63,7 @@ export function CalendarHome({
     <main className={`${styles.screen} ${syncopate.variable}`}>
       <div className={styles.content} data-expanded={expanded}>
         <header className={styles.header}>
-          <h1 lang="en">Merry<br />Christmas</h1>
+          <h1 lang="en">MERRY<br />CHRISTMAS</h1>
           <p className={styles.nickname}>
             <span className={styles.avatar}>
               <Image src="/images/calendar-avatar-rudolph.png" width={26} height={21} alt="" loading="eager" />
@@ -108,6 +108,7 @@ export function CalendarHome({
             height={231}
             alt=""
             loading="eager"
+            unoptimized
           />
         )}
       </div>
