@@ -9,7 +9,7 @@
 | `/calendar/24` | 내 답변이 있으면 "최종 선택하기" 버튼 (상대방 답변 여부와 무관) |
 | `/decision` | "매칭할래요" / "여기까지 할래요" 버튼. 누르면 "선택은 바꿀 수 없어요" 확인 창. 답변 요약은 없음 |
 | `/result` 대기 | "상대방의 선택을 기다리는 중"과 마감 시각. 수락한 쪽과 거절한 쪽 모두 같은 화면 |
-| `/result` 성공 | 상대방 이름과 연락처(전화번호 또는 인스타그램 중 하나). 형태는 디자인에서 바뀔 수 있음 |
+| `/result` 성공 | 상대방 이름과 연락처(입력된 전화번호·인스타그램 모두). 형태는 디자인에서 바뀔 수 있음 |
 | `/result` 실패 | 별도 종료 화면. 거절과 미선택을 구분하지 않는 문구 하나와 "처음으로"(`/`) 버튼 |
 | `/calendar` | 선택한 뒤에는 상단에 "결과 확인하기" 버튼 고정 |
 
@@ -48,8 +48,13 @@ flowchart LR
 | `FAILED` | 그 외 모든 경우. 마감 후 미선택은 거절로 계산 | 실패 화면 |
 
 ```json
-{ "status": "SUCCESS", "partner": { "name": "홍길동", "phone": "01012345678", "instagram": null } }
+{ "status": "PENDING", "deadline": "2026-12-25T00:00:00+09:00" }
+{ "status": "SUCCESS", "deadline": "2026-12-25T00:00:00+09:00", "partner": { "name": "홍길동", "phone": "01012345678", "instagram": null } }
 ```
+
+- `deadline`은 대기 화면에 보여 줄 마감 시각(ISO, KST)입니다. 시연 모드에서는 마감이 없어서 `null`이므로, 그때는 마감 문구를 숨깁니다.
+- 성공 카드는 입력된 연락처를 모두 보여 줍니다(`phone`, `instagram` 중 `null`이 아닌 것). 형식은 PLANNING.md 6장 "연락처"를 따릅니다.
+- 공용 타입은 `types/index.ts`의 `ResultView`, `ResultStatus`, `Choice`입니다.
 
 - `partner`는 `SUCCESS`일 때만 들어갑니다. `NOT_DECIDED`, `PENDING`, `FAILED`에는 상대방에 대한 어떤 정보도 넣지 않습니다.
 - 결과는 DB에 저장하지 않고 `decisions` 두 행과 마감 시각으로 매번 계산합니다.
@@ -62,7 +67,8 @@ flowchart LR
 | 마감(12/25 00:00 KST) 후에는 선택 불가. 화면은 `/result`로 이동 | `DECISION_CLOSED` (403) |
 | 선택은 한 번, 변경 불가 | `ALREADY_DECIDED` (409) |
 | `choice`는 `ACCEPT` 또는 `DECLINE` | `INVALID_INPUT` (400) |
-| 매칭 상대가 없으면 접근 불가 | `NOT_MATCHED` (409) |
+| 매칭 상대가 없으면 접근 불가 (`GET /api/result`도 같음) | `NOT_MATCHED` (409) |
+| 로그인 안 함 / 개인정보 미등록 | `UNAUTHORIZED` (401) / `NOT_REGISTERED` (403) |
 
 - 실패 시 누가 거절했는지, 거절인지 미선택인지 표시하지 않습니다.
 - 상대방 `name`, `phone`, `instagram`을 읽는 코드는 `/api/result`의 `SUCCESS` 분기 한 곳에만 둡니다.
