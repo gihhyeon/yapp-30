@@ -1,0 +1,81 @@
+.screen {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(#ff3e1f 234.85px, var(--screen-green) 234.85px);
+}
+
+.snow {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snow::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 745px;
+  height: min(100vw, 402px);
+  transform: translate(-50%, -50%) rotate(-90deg);
+  background: url("/images/final-snow.svg") center / 100% 100% no-repeat;
+  content: "";
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+  padding: 86px 20px 0;
+}
+
+.avatar {
+  display: grid;
+  width: 150px;
+  height: 150px;
+  place-content: center;
+  overflow: hidden;
+  border: 8.036px solid black;
+  border-radius: 75px;
+  background: #fa342c;
+}
+
+.rudolph {
+  width: 150.04px;
+  height: 119.03px;
+}
+
+.pending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #70737c14;
+  backdrop-filter: blur(32px);
+  font-weight: 500;
+}
+
+.spinnerFrame {
+  display: grid;
+  width: 20px;
+  place-content: center;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
