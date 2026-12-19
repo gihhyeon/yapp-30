@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { MAX_ANSWER_LENGTH, QuestionError, questionApiFor } from "@/lib/api/questions";
-import type { QuestionDetail } from "@/lib/api/questions";
-import type { AnswerView } from "@/types";
+import { MAX_ANSWER_LENGTH, mockQuestionApiFor, QuestionError, questionApiFor } from "@/lib/api/questions";
+import type { AnswerView, QuestionDetail } from "@/types";
 import { AnswerPhotoPicker } from "./answer-photo-picker";
 import { BottomAction } from "./bottom-action";
 import styles from "./question-detail.module.css";
@@ -68,9 +67,18 @@ function LockedAnswer({ waiting }: { waiting: boolean }) {
   );
 }
 
-function isCalendarRedirect(error: unknown) {
-  return error instanceof QuestionError &&
-    (error.code === "QUESTION_LOCKED" || error.code === "NOT_MATCHED");
+function questionErrorDestination(error: unknown) {
+  if (!(error instanceof QuestionError)) return null;
+  switch (error.code) {
+    case "QUESTION_LOCKED":
+    case "NOT_MATCHED":
+      return "/calendar";
+    case "UNAUTHORIZED":
+    case "NOT_REGISTERED":
+      return "/";
+    default:
+      return null;
+  }
 }
 
 function focusAnswer(textarea: HTMLTextAreaElement | null) {
@@ -102,19 +110,20 @@ export function QuestionDetailScreen({
   const canSubmit = (content.length > 0 || image !== null) && content.length <= MAX_ANSWER_LENGTH;
 
   useEffect(() => {
-    if (initialDetail.myAnswer) return;
+    const mockApi = mockQuestionApiFor(mock);
+    if (!mockApi || initialDetail.myAnswer) return;
 
     // An earlier visit in this tab can already have submitted the fixture.
     let active = true;
-    const { getQuestionDetail } = questionApiFor(mock);
-    void getQuestionDetail(initialDetail.day).then(
+    void mockApi.getQuestionDetail(initialDetail.day).then(
       (latest) => {
         if (active && latest.myAnswer) {
           setDetail((current) => current.myAnswer ? current : latest);
         }
       },
       (error: unknown) => {
-        if (active && isCalendarRedirect(error)) router.replace("/calendar");
+        const destination = questionErrorDestination(error);
+        if (active && destination) router.replace(destination);
       },
     );
     return () => { active = false; };
@@ -144,7 +153,8 @@ export function QuestionDetailScreen({
       setDraft("");
       setImage(null);
     } catch (error) {
-      if (isCalendarRedirect(error)) router.replace("/calendar");
+      const destination = questionErrorDestination(error);
+      if (destination) router.replace(destination);
       else setSubmitFailed(true);
     } finally {
       submitting.current = false;
