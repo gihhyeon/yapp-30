@@ -410,17 +410,20 @@ revoke execute on function register_user(uuid, text, text, text, text, boolean, 
 ### 응답 예시: `GET /api/result`
 
 ```json
-{ "status": "NOT_DECIDED" }
+{ "status": "NOT_DECIDED", "deadline": "2026-12-25T00:00:00+09:00" }
 ```
 ```json
-{ "status": "PENDING" }
+{ "status": "PENDING", "deadline": "2026-12-25T00:00:00+09:00" }
 ```
 ```json
-{ "status": "SUCCESS", "partner": { "name": "홍길동", "phone": "01012345678", "instagram": null } }
+{ "status": "SUCCESS", "deadline": "2026-12-25T00:00:00+09:00", "partner": { "name": "홍길동", "phone": "01012345678", "instagram": null } }
 ```
 ```json
-{ "status": "FAILED" }
+{ "status": "FAILED", "deadline": "2026-12-25T00:00:00+09:00" }
 ```
+
+- `deadline`은 대기 화면에 보여 줄 마감 시각, 시연 모드(`DEMO_MODE=true`)면 `null`
+- `POST /api/decisions`의 성공(201) 응답도 같은 형태
 
 ### 에러 코드
 
@@ -599,6 +602,7 @@ export interface QuestionDetail {
 | 12/19 | 구글 로그인 구현: `POST /auth/logout` 추가, `/api/me` 응답 확정(매칭 상태는 매칭 작업에서), 로그인 실패 시 `/?error=login_failed`, `INTERNAL_ERROR`(500) 추가, 설정 체크리스트에 테스트 사용자·개인정보처리방침·Branding 항목 추가 |
 | 12/19 | 답변에 사진 첨부 추가: JPG·PNG 1장 4MB, 비공개 버킷 `answer-images` + 서명 URL, 서버가 multipart로 받아 업로드(브라우저 직접 업로드 없음), HEIC·영상 제외, EXIF 유지, `answers.image_path` 추가·`content` nullable, `INVALID_MEDIA` 에러, `QuestionDetail` 답변을 `AnswerView` 객체로 변경 |
 | 12/19 | 시안 1-2에 맞춰 `users` 변경(마이그레이션 `alter_users_contacts`): `contact_type`/`contact` → `phone`/`instagram`(하나 이상 필수), `consent_agreed` → `privacy_agreed`/`disclosure_agreed`. `matches`·`register_user` 원격 적용(`create_matches`), `POST /api/users` 요청·응답 확정, `/api/me`에 `matched` 추가, `/api/result` 상대 정보는 `{ name, phone, instagram }` |
+| 12/19 | 최종 선택·결과 구현: `decisions` 원격 적용(마이그레이션 `create_decisions`), `POST /api/decisions`, `GET /api/result`. 결과 응답에 `deadline`(마감 시각, 시연 모드면 `null`) 추가, 마감은 `lib/date.ts`의 `DECISION_DEADLINE` |
 | 12/19 | 시연 방식 변경: 별도 시연 배포 대신 배포 하나를 시연용으로 씀(`DEMO_MODE=true`), 날짜 제한 해제는 시연 계정 여부와 관계없이 모든 계정에 적용 |
 | 12/19 | 일일 질문 24개 문구 확정: `schema.sql` 시드 교체, 원격 DB 반영(마이그레이션 `seed_daily_questions`) |
 | 12/19 | 질문 상세 응답(`GET`·`POST /api/questions/[day]`)에 `partnerNickname` 추가 (프론트 요청, 이름·연락처는 계속 미포함) |
