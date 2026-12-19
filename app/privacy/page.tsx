@@ -6,8 +6,8 @@ export const metadata: Metadata = {
   title: "개인정보처리방침",
 };
 
-// 문의처: 팀 이메일이 정해지면 바꾼다.
-const CONTACT = "운영팀 이메일 (확정 후 기재)";
+// 문의처 (개인정보 열람·삭제 요청)
+const CONTACT = "fineblue.kh@gmail.com";
 
 /**
  * 개인정보처리방침. 구글 OAuth 앱 게시(Branding의 개인정보처리방침 URL)에 필요하다.
@@ -61,7 +61,9 @@ export default function PrivacyPage() {
       </p>
 
       <h2>7. 문의</h2>
-      <p>개인정보 열람·삭제 요청과 문의: {CONTACT}</p>
+      <p>
+        개인정보 열람·삭제 요청과 문의: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+      </p>
 
       <p className={styles.date}>시행일: 2026년 12월 20일</p>
     </main>
