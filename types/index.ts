@@ -24,3 +24,17 @@ export interface QuestionDetail {
   /** 내 답변이 없으면 상대가 답했어도 항상 null */
   partnerAnswer: AnswerView | null;
 }
+
+export type Choice = "ACCEPT" | "DECLINE";
+
+/** 최종 결과. DB에 저장하지 않고 decisions와 마감으로 계산 (PLANNING.md 6장 "결과") */
+export type ResultStatus = "NOT_DECIDED" | "PENDING" | "SUCCESS" | "FAILED";
+
+/** GET /api/result, POST /api/decisions 응답 */
+export interface ResultView {
+  status: ResultStatus;
+  /** 마감 시각(ISO). 시연 모드면 null */
+  deadline: string | null;
+  /** SUCCESS일 때만 있음. 입력하지 않은 연락처는 null */
+  partner?: { name: string; phone: string | null; instagram: string | null };
+}

@@ -13,3 +13,17 @@ export function isQuestionOpen(openAt: string, now: Date = new Date()): boolean 
   if (isDemoMode()) return true;
   return now.getTime() >= new Date(openAt).getTime();
 }
+
+/** 최종 선택 마감 (12/25 00:00 KST). 마감까지 선택하지 않으면 거절로 계산한다. */
+export const DECISION_DEADLINE = "2026-12-25T00:00:00+09:00";
+
+/** 최종 선택이 마감됐는지. 시연 모드에서는 마감을 적용하지 않는다. */
+export function isDecisionClosed(now: Date = new Date()): boolean {
+  if (isDemoMode()) return false;
+  return now.getTime() >= new Date(DECISION_DEADLINE).getTime();
+}
+
+/** 화면에 보여 줄 마감 시각. 시연 모드면 null */
+export function decisionDeadline(): string | null {
+  return isDemoMode() ? null : DECISION_DEADLINE;
+}
