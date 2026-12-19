@@ -183,7 +183,18 @@
 
 .illustration {
   position: absolute;
+  display: block;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.illustration img {
+  position: absolute;
+  max-width: none;
+}
+
+.front {
+  overflow: clip;
 }
 
 .here {
